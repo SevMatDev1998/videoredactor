@@ -1,0 +1,183 @@
+import subprocess
+import threading
+from collections.abc import Callable
+from io import BytesIO
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi import UploadFile
+
+from app.cleanup import Box
+from app.diarization import SpeakerTurn
+from app.schemas import DownloadMode, Language, Segment, Span, TargetLanguage, Voice
+from app.transcription import ProgressCallback, TranscribedSegment, Transcript
+from app.tts import SpeechError, write_wav
+from app.youtube import DownloadError, Progress
+
+MakeMedia = Callable[..., Path]
+
+FFMPEG_FULL = Path("/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg")
+RENDER_FFMPEG = str(FFMPEG_FULL) if FFMPEG_FULL.exists() else "ffmpeg"
+
+
+def has_libass(ffmpeg: str) -> bool:
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, check=False
+    )
+    return any(line.split()[1:2] == ["ass"] for line in result.stdout.splitlines())
+
+
+requires_libass = pytest.mark.skipif(not has_libass(RENDER_FFMPEG), reason="ffmpeg without libass")
+
+
+class FakeTranscriber:
+    def __init__(
+        self,
+        segments: list[Segment],
+        detected: str = "ru",
+        error: Exception | None = None,
+        gate: threading.Event | None = None,
+    ) -> None:
+        self.segments = segments
+        self.detected = detected
+        self.error = error
+        self.gate = gate
+        self.calls: list[Language] = []
+
+    def transcribe(
+        self, audio: Path, language: Language, on_progress: ProgressCallback
+    ) -> Transcript:
+        self.calls.append(language)
+        if self.gate:
+            self.gate.wait(timeout=5)
+        if self.error:
+            raise self.error
+        on_progress(0.5)
+        on_progress(1.0)
+        segments = [
+            TranscribedSegment(
+                start=seg.start,
+                end=seg.end,
+                text=seg.text,
+                words=[Span(start=seg.start, end=seg.end, text=seg.text)],
+            )
+            for seg in self.segments
+        ]
+        return Transcript(detected_language=self.detected, segments=segments)
+
+
+class FakeDiarizer:
+    def __init__(self, turns: list[SpeakerTurn]) -> None:
+        self.turns = turns
+        self.calls = 0
+
+    def diarize(self, audio: Path) -> list[SpeakerTurn]:
+        self.calls += 1
+        return self.turns
+
+
+class FakeTranslator:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.calls = 0
+
+    def translate(self, text: str, source: str, target: TargetLanguage) -> str:
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return f"[{source}>{target}] {text}"
+
+
+class FakeSpeaker:
+    def __init__(self, error: SpeechError | None = None) -> None:
+        self.error = error
+        self.calls: list[tuple[str, Voice]] = []
+
+    def speak(self, text: str, voice: Voice, target: Path) -> None:
+        self.calls.append((text, voice))
+        if self.error:
+            raise self.error
+        tone = np.sin(np.linspace(0, 880 * np.pi, 24000)).astype(np.float32) * 0.3
+        write_wav(tone, 24000, target)
+
+
+def upload(name: str, data: bytes) -> UploadFile:
+    return UploadFile(file=BytesIO(data), filename=name)
+
+
+@pytest.fixture
+def make_media(tmp_path_factory: pytest.TempPathFactory) -> MakeMedia:
+    media_dir = tmp_path_factory.mktemp("media")
+
+    def make(name: str, *, audio: bool = True, silent: bool = False, seconds: int = 1) -> Path:
+        path = media_dir / name
+        video = ["-f", "lavfi", "-i", f"testsrc=size=64x64:rate=5:duration={seconds}"]
+        sound_source = "anullsrc=r=16000:cl=mono" if silent else "sine=frequency=440"
+        sound = ["-f", "lavfi", "-t", str(seconds), "-i", sound_source] if audio else []
+        codecs = ["-c:v", "mpeg4"] + (["-c:a", "aac"] if audio else [])
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", *video, *sound, *codecs, "-shortest", str(path)],
+            check=True,
+        )
+        return path
+
+    return make
+
+
+@pytest.fixture
+def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("images") / "face.png"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=400x300",
+            "-frames:v",
+            "1",
+            str(path),
+        ],
+        check=True,
+    )
+    return path
+
+
+class FakeDownloader:
+    def __init__(self, source: Path | None = None, error: DownloadError | None = None) -> None:
+        self.source = source
+        self.error = error
+        self.calls: list[tuple[str, DownloadMode]] = []
+
+    def download(self, url: str, mode: DownloadMode, target: Path, progress: Progress) -> str:
+        self.calls.append((url, mode))
+        if self.error:
+            raise self.error
+        progress(0.5)
+        target.write_bytes(self.source.read_bytes() if self.source else b"audio")
+        return "Me at the zoo: part 1/2"
+
+
+class FakeTextDetector:
+    def __init__(self, text: str = "Follow") -> None:
+        self.text = text
+        self.frames = 0
+
+    def detect(self, image: Path) -> list[Box]:
+        self.frames += 1
+        return [Box(0.1, 0.7, 0.4, 0.1, self.text)] if self.frames <= 2 else []
+
+
+class GrayInpainter:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def fill(self, image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+        self.calls += 1
+        result = image.copy()
+        result[mask] = 128
+        return result

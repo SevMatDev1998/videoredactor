@@ -1,0 +1,195 @@
+import type { components, operations } from './schema'
+import i18n from '../i18n'
+
+export type Job = components['schemas']['Job']
+export type Language = Job['language']
+export type Segment = Job['segments'][number]
+export type TargetLanguage = NonNullable<Job['translate_to']>
+export type JobOptions = Pick<Job, 'language' | 'diarize' | 'translate_to'>
+export type ExportFormat =
+  operations['download_api_jobs__job_id___export_format__get']['parameters']['path']['export_format']
+
+type ErrorBody = Partial<components['schemas']['HTTPValidationError']> | { detail?: string }
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(url, init)
+  } catch {
+    throw new ApiError(0, i18n.t('errors.offline'))
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as ErrorBody
+    const message =
+      typeof body.detail === 'string'
+        ? body.detail
+        : i18n.t('errors.server', { status: response.status })
+    throw new ApiError(response.status, message)
+  }
+  return response
+}
+
+async function requestJob(url: string, init?: RequestInit): Promise<Job> {
+  return (await (await request(url, init)).json()) as Job
+}
+
+export async function logIn(login: string, password: string): Promise<void> {
+  const body = new FormData()
+  body.append('login', login)
+  body.append('password', password)
+  await request('/api/login', { method: 'POST', body })
+}
+
+export function createJob(file: File, options: JobOptions): Promise<Job> {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('language', options.language)
+  body.append('diarize', String(options.diarize))
+  if (options.translate_to) body.append('translate_to', options.translate_to)
+  return requestJob('/api/jobs', { method: 'POST', body })
+}
+
+export function getJob(id: string): Promise<Job> {
+  return requestJob(`/api/jobs/${encodeURIComponent(id)}`)
+}
+
+export function downloadUrl(id: string, format: ExportFormat, original = false): string {
+  const url = `/api/jobs/${encodeURIComponent(id)}/${format}`
+  return original ? `${url}?original=true` : url
+}
+
+export function createReel(
+  video: File,
+  image: File,
+  translateTo: TargetLanguage | null,
+): Promise<Job> {
+  const body = new FormData()
+  body.append('video', video)
+  body.append('image', image)
+  if (translateTo) body.append('translate_to', translateTo)
+  return requestJob('/api/reels', { method: 'POST', body })
+}
+
+export function videoUrl(id: string): string {
+  return `/api/jobs/${encodeURIComponent(id)}/video`
+}
+
+export function createClip(
+  video: File | Job,
+  start: number,
+  end: number,
+  translateTo: TargetLanguage | null,
+  music: MusicChoice | null,
+): Promise<Job> {
+  const body = new FormData()
+  if (video instanceof File) body.append('video', video)
+  else body.append('source_job', video.id)
+  if (translateTo) body.append('translate_to', translateTo)
+  appendMusic(body, music)
+  body.append('start', String(start))
+  body.append('end', String(end))
+  return requestJob('/api/clips', { method: 'POST', body })
+}
+
+export type Voice = NonNullable<Job['voice']>
+
+export interface MusicChoice {
+  file: File
+  volume: number
+}
+
+function appendMusic(body: FormData, music: MusicChoice | null) {
+  if (!music) return
+  body.append('music', music.file)
+  body.append('music_volume', String(music.volume))
+}
+
+export function createVoiceover(
+  image: File,
+  text: string,
+  voice: Voice,
+  music: MusicChoice | null,
+): Promise<Job> {
+  const body = new FormData()
+  body.append('image', image)
+  body.append('text', text)
+  body.append('voice', voice)
+  appendMusic(body, music)
+  return requestJob('/api/voiceovers', { method: 'POST', body })
+}
+
+export function voiceSampleUrl(voice: Voice): string {
+  return `/api/voices/${encodeURIComponent(voice)}/sample`
+}
+
+export type DownloadMode = NonNullable<Job['download_mode']>
+
+export function createDownload(url: string, mode: DownloadMode): Promise<Job> {
+  const body = new FormData()
+  body.append('url', url)
+  body.append('mode', mode)
+  return requestJob('/api/downloads', { method: 'POST', body })
+}
+
+export type Region = Job['regions'][number]
+
+export type TextReader = Job['text_reader']
+
+export function getTextReaders(): Promise<TextReader[]> {
+  return request('/api/text-readers').then((response) => response.json() as Promise<TextReader[]>)
+}
+
+export function createScan(
+  video: File,
+  mode: CleanMode,
+  reader: TextReader | undefined,
+): Promise<Job> {
+  const body = new FormData()
+  body.append('video', video)
+  body.append('mode', mode)
+  if (reader) body.append('reader', reader)
+  return requestJob('/api/cleanups/scan', { method: 'POST', body })
+}
+
+export type CleanMode = Job['clean_mode']
+
+export function createCleanup(source: Job, regions: Region[], mode: CleanMode): Promise<Job> {
+  const body = new FormData()
+  body.append('source_job', source.id)
+  body.append('regions', JSON.stringify(regions))
+  body.append('mode', mode)
+  return requestJob('/api/cleanups', { method: 'POST', body })
+}
+
+export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
+  Partial<Pick<Job, 'text_reader'>>
+
+export function createEdit(
+  source: Job,
+  start: number,
+  end: number,
+  options: EditOptions,
+  music: MusicChoice | null,
+): Promise<Job> {
+  const body = new FormData()
+  body.append('source_job', source.id)
+  body.append('start', String(start))
+  body.append('end', String(end))
+  body.append('clean', String(options.clean))
+  if (options.clean) body.append('clean_mode', options.clean_mode)
+  if (options.clean && options.text_reader) body.append('reader', options.text_reader)
+  if (options.translate_to) body.append('translate_to', options.translate_to)
+  if (options.voice) body.append('voice', options.voice)
+  appendMusic(body, music)
+  return requestJob('/api/edits', { method: 'POST', body })
+}
