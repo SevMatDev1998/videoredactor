@@ -1,3 +1,4 @@
+import secrets
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 
@@ -11,11 +12,12 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.types import Scope
 
 from app.api import build_router
+from app.auth import LOGIN_REQUIRED_MESSAGE, SESSION_COOKIE, is_allowed
 from app.cleanup import RapidTextDetector, TextDetector, VisionTextDetector
 from app.config import Settings, get_settings
 from app.diarization import Diarizer, PyannoteDiarizer
 from app.inpaint import Inpainter, LamaInpainter
-from app.jobs import JobRunner, JobStore, JobWorker
+from app.jobs import JobQueue, JobRunner, JobStore, JobWorker
 from app.schemas import TextReader
 from app.transcription import Transcriber, WhisperTranscriber
 from app.translation import OllamaTranslator, Translator
@@ -55,6 +57,31 @@ def default_text_detectors(settings: Settings) -> dict[TextReader, TextDetector]
     return {reader: makers[reader]() for reader in settings.text_readers}
 
 
+def build_runner(
+    settings: Settings,
+    store: JobStore,
+    transcriber: Transcriber | None = None,
+    diarizer: Diarizer | None = None,
+    translator: Translator | None = None,
+    speaker: Speaker | None = None,
+    downloader: Downloader | None = None,
+    text_detectors: Mapping[TextReader, TextDetector] | None = None,
+    inpainter: Inpainter | None = None,
+) -> JobRunner:
+    return JobRunner(
+        store,
+        transcriber or WhisperTranscriber(settings),
+        settings.work_dir,
+        diarizer=diarizer or default_diarizer(settings),
+        translator=translator or default_translator(settings),
+        render_ffmpeg=settings.ffmpeg_render,
+        speaker=speaker or LocalSpeaker(settings),
+        downloader=downloader or YtDlpDownloader(),
+        text_detectors=text_detectors or default_text_detectors(settings),
+        inpainter=inpainter or LamaInpainter(settings.lama_model),
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     transcriber: Transcriber | None = None,
@@ -64,32 +91,45 @@ def create_app(
     downloader: Downloader | None = None,
     text_detectors: Mapping[TextReader, TextDetector] | None = None,
     inpainter: Inpainter | None = None,
+    store: JobStore | None = None,
+    queue: JobQueue | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    store = JobStore()
-    diarizer = diarizer or default_diarizer(settings)
+    store = store or JobStore()
     speaker = speaker or LocalSpeaker(settings)
-    runner = JobRunner(
-        store,
-        transcriber or WhisperTranscriber(settings),
-        settings.work_dir,
-        diarizer=diarizer,
-        translator=translator or default_translator(settings),
-        render_ffmpeg=settings.ffmpeg_render,
-        speaker=speaker,
-        downloader=downloader or YtDlpDownloader(),
-        text_detectors=text_detectors or default_text_detectors(settings),
-        inpainter=inpainter or LamaInpainter(settings.lama_model),
-    )
-    worker = JobWorker(runner)
+    worker: JobWorker | None = None
+    if queue is None:
+        diarizer = diarizer or default_diarizer(settings)
+        can_diarize = diarizer is not None
+        runner = build_runner(
+            settings,
+            store,
+            transcriber,
+            diarizer,
+            translator,
+            speaker,
+            downloader,
+            text_detectors,
+            inpainter,
+        )
+        worker = JobWorker(runner)
+        queue = worker
+    else:
+        can_diarize = bool(settings.hf_token)
     max_request_bytes = settings.max_upload_bytes + MULTIPART_OVERHEAD_BYTES
+    session_key = settings.session_key.get_secret_value() or secrets.token_hex(32)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        clear_dir(settings.work_dir)
-        worker.start()
+        if settings.clear_work_dir:
+            clear_dir(settings.work_dir)
+        else:
+            settings.work_dir.mkdir(parents=True, exist_ok=True)
+        if worker:
+            worker.start()
         yield
-        worker.stop()
+        if worker:
+            worker.stop()
 
     app = FastAPI(title="Videotranslator", lifespan=lifespan)
 
@@ -105,13 +145,22 @@ def create_app(
             )
         return await call_next(request)
 
+    @app.middleware("http")
+    async def require_login(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        cookie = request.cookies.get(SESSION_COOKIE)
+        if is_allowed(request.url.path, cookie, settings.login, session_key):
+            return await call_next(request)
+        return JSONResponse(
+            {"detail": LOGIN_REQUIRED_MESSAGE}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
-    app.include_router(build_router(settings, store, worker, diarizer is not None, speaker))
+    app.include_router(build_router(settings, store, queue, can_diarize, speaker, session_key))
     if settings.frontend_dist and settings.frontend_dist.is_dir():
         app.mount("/", SinglePageApp(directory=settings.frontend_dist, html=True), name="frontend")
     return app

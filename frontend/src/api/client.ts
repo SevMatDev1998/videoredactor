@@ -21,12 +21,17 @@ export class ApiError extends Error {
   }
 }
 
+export const LOGGED_OUT_EVENT = 'vt-logged-out'
+
 async function request(url: string, init?: RequestInit): Promise<Response> {
   let response: Response
   try {
     response = await fetch(url, init)
   } catch {
     throw new ApiError(0, i18n.t('errors.offline'))
+  }
+  if (response.status === 401 && url !== '/api/login') {
+    window.dispatchEvent(new Event(LOGGED_OUT_EVENT))
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ErrorBody
@@ -48,6 +53,10 @@ export async function logIn(login: string, password: string): Promise<void> {
   body.append('login', login)
   body.append('password', password)
   await request('/api/login', { method: 'POST', body })
+}
+
+export async function logOut(): Promise<void> {
+  await request('/api/logout', { method: 'POST' })
 }
 
 export function createJob(file: File, options: JobOptions): Promise<Job> {

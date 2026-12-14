@@ -1,6 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, useLocation, useNavigate } from 'react-router'
-import { createJob, getTextReaders, type Job, type JobOptions, type TextReader } from './api/client'
+import {
+  createJob,
+  getTextReaders,
+  LOGGED_OUT_EVENT,
+  logOut as endSession,
+  type Job,
+  type JobOptions,
+  type TextReader,
+} from './api/client'
 import { ClipMaker } from './components/ClipMaker'
 import { VoiceoverMaker } from './components/VoiceoverMaker'
 import { JobResult } from './components/JobResult'
@@ -74,10 +82,21 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     setLoggedIn(true)
   }
 
-  const logOut = () => {
+  const forget = () => {
     localStorage.removeItem(LOGIN_KEY)
     setLoggedIn(false)
   }
+
+  const logOut = () => {
+    void endSession()
+      .catch(() => undefined)
+      .finally(forget)
+  }
+
+  useEffect(() => {
+    window.addEventListener(LOGGED_OUT_EVENT, forget)
+    return () => window.removeEventListener(LOGGED_OUT_EVENT, forget)
+  }, [])
 
   if (!loggedIn) {
     return (

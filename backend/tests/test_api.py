@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.diarization import SpeakerTurn
-from app.jobs import ENGLISH_ONLY_MESSAGE
+from app.jobs import ENGLISH_ONLY_MESSAGE, JobStore
 from app.main import create_app
-from app.schemas import Segment
+from app.schemas import Job, Segment
 from app.tts import SAMPLE_TEXT, SpeechError
 from tests.conftest import (
     RENDER_FFMPEG,
@@ -862,3 +862,97 @@ def test_login_is_closed_until_configured(tmp_path: Path) -> None:
         response = client.post("/api/login", data={"login": "", "password": ""})
     assert response.status_code == 503
     assert response.json()["detail"] == "Вход не настроен на сервере"
+
+
+class FakeQueue:
+    def __init__(self, work_dir: Path) -> None:
+        self.work_dir = work_dir
+        self.submitted: list[tuple[str, Path | None]] = []
+
+    def submit(
+        self,
+        job_id: str,
+        media: Path | None = None,
+        image: Path | None = None,
+        music: Path | None = None,
+    ) -> None:
+        self.submitted.append((job_id, media))
+
+    def output_path(self, job: Job) -> Path:
+        return self.work_dir / f"{job.id}.mp4"
+
+
+def test_app_with_queue_hands_jobs_to_it(tmp_path: Path, make_media: MakeMedia) -> None:
+    settings = Settings(_env_file=None, work_dir=tmp_path / "work")  # type: ignore[call-arg]
+    queue = FakeQueue(settings.work_dir)
+    with TestClient(create_app(settings, store=JobStore(), queue=queue)) as client:
+        response = post_media(client, make_media("talk.mp4"), "talk.mp4")
+        job = client.get(f"/api/jobs/{response.json()['id']}").json()
+    assert response.status_code == 202
+    [(job_id, media)] = queue.submitted
+    assert job_id == job["id"]
+    assert media is not None and media.parent == settings.work_dir
+    assert job["status"] == "queued"
+
+
+def test_start_keeps_work_dir_when_clearing_is_off(tmp_path: Path) -> None:
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    (work_dir / "old.mp4").write_bytes(b"x")
+    with make_client(tmp_path, FakeTranscriber([]), clear_work_dir=False):
+        assert (work_dir / "old.mp4").is_file()
+
+
+def logged_in_client(tmp_path: Path) -> TestClient:
+    return make_client(
+        tmp_path,
+        FakeTranscriber([]),
+        downloader=FakeDownloader(),
+        login="admin",
+        password="s3cret",
+        session_key="k3y",
+    )
+
+
+def log_in(client: TestClient) -> Any:
+    return client.post("/api/login", data={"login": "admin", "password": "s3cret"})
+
+
+def test_api_is_closed_without_cookie_when_login_set(tmp_path: Path) -> None:
+    with logged_in_client(tmp_path) as client:
+        response = client.get("/api/text-readers")
+        assert client.get("/api/health").status_code == 200
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Нужно войти"}
+
+
+def test_login_cookie_opens_api_and_video_links(tmp_path: Path) -> None:
+    with logged_in_client(tmp_path) as client:
+        response = log_in(client)
+        created = client.post("/api/downloads", data={"url": YOUTUBE_URL})
+        job = wait_for_status(client, created.json()["id"], {"done", "failed"})
+        video = client.get(f"/api/jobs/{job['id']}/video")
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith("vt_session=")
+    assert "HttpOnly" in cookie and "SameSite=lax" in cookie
+    assert created.status_code == 202
+    assert video.status_code == 200
+
+
+def test_forged_cookie_is_rejected(tmp_path: Path) -> None:
+    with logged_in_client(tmp_path) as client:
+        client.cookies.set("vt_session", "forged")
+        assert client.get("/api/text-readers").status_code == 401
+
+
+def test_logout_clears_cookie(tmp_path: Path) -> None:
+    with logged_in_client(tmp_path) as client:
+        log_in(client)
+        assert client.get("/api/text-readers").status_code == 200
+        assert client.post("/api/logout").status_code == 204
+        assert client.get("/api/text-readers").status_code == 401
+
+
+def test_api_stays_open_without_login(client: TestClient) -> None:
+    assert client.get("/api/text-readers").status_code == 200

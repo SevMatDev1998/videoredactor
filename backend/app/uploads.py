@@ -8,6 +8,7 @@ ALLOWED_EXTENSIONS = frozenset({".mp4", ".mov", ".mkv", ".webm", ".avi", ".mp3",
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 MUSIC_EXTENSIONS = frozenset({".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac"})
 CHUNK_SIZE = 1024 * 1024
+MAX_AGE_SECONDS = 3 * 24 * 3600
 
 
 def too_large_detail(max_mb: int) -> str:
@@ -21,6 +22,16 @@ def clear_dir(path: Path) -> None:
             shutil.rmtree(child)
         else:
             child.unlink()
+
+
+def remove_older_than(path: Path, max_age_seconds: float, now: float) -> int:
+    old = [child for child in path.iterdir() if child.stat().st_mtime < now - max_age_seconds]
+    for child in old:
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    return len(old)
 
 
 class UnsupportedFileType(Exception):

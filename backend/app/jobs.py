@@ -157,7 +157,8 @@ class JobStore:
             job = current.model_copy(update=changes)
             self._latest[job_id] = job
             written = self._written.get(job_id, current)
-            if set(changes) == {"progress"} and abs(job.progress - written.progress) < PROGRESS_STEP:
+            small_step = abs(job.progress - written.progress) < PROGRESS_STEP
+            if set(changes) == {"progress"} and small_step:
                 return job
             self._jobs[job_id] = job
             self._written[job_id] = job
@@ -200,9 +201,7 @@ class JobRunner:
                 path.unlink(missing_ok=True)
         self._store.update(job_id, status="failed", error=SHUTDOWN_MESSAGE)
 
-    def run(
-        self, job_id: str, media: Path | None, image: Path | None, music: Path | None
-    ) -> None:
+    def run(self, job_id: str, media: Path | None, image: Path | None, music: Path | None) -> None:
         audio = self._work_dir / f"{job_id}.wav"
         try:
             job = self._store.update(job_id, status="processing")

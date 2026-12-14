@@ -358,13 +358,25 @@ test('asks to log in before showing any page', async () => {
   expect(localStorage.getItem('vt-logged-in')).toBe('1')
 })
 
-test('logs out back to the login page', async () => {
+test('logs out back to the login page and tells the server', async () => {
   const user = userEvent.setup()
+  const fetchMock = stubFetch(new Response(null, { status: 204 }))
   renderApp()
 
   await user.click(screen.getByRole('button', { name: 'Выйти' }))
 
-  expect(screen.getByRole('heading', { name: 'Вход' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
+  expect(localStorage.getItem('vt-logged-in')).toBeNull()
+  const [url, init] = fetchMock.mock.calls[0] ?? []
+  expect(url).toBe('/api/logout')
+  expect(init?.method).toBe('POST')
+})
+
+test('goes back to login when the server says the session is over', async () => {
+  vi.stubGlobal('fetch', () => Promise.resolve(jsonResponse({ detail: 'Нужно войти' }, 401)))
+  renderApp()
+
+  expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
   expect(localStorage.getItem('vt-logged-in')).toBeNull()
 })
 

@@ -235,6 +235,17 @@
         }
       }
     },
+    "/api/logout": {
+      "post": {
+        "summary": "Log Out",
+        "operationId": "log_out_api_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/downloads": {
       "post": {
         "summary": "Create Download",

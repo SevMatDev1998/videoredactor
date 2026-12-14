@@ -7,10 +7,11 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import TypeAdapter, ValidationError
 
+from app.auth import clear_session, set_session
 from app.config import Settings
 from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore
 from app.reels import clip_range_error
@@ -67,7 +68,12 @@ MEDIA_TYPES: dict[ExportFormat, str] = {
 
 
 def build_router(
-    settings: Settings, store: JobStore, worker: JobQueue, can_diarize: bool, speaker: Speaker
+    settings: Settings,
+    store: JobStore,
+    worker: JobQueue,
+    can_diarize: bool,
+    speaker: Speaker,
+    session_key: str = "",
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     sample_lock = threading.Lock()
@@ -199,7 +205,12 @@ def build_router(
         return job
 
     @router.post("/login", status_code=status.HTTP_204_NO_CONTENT)
-    def log_in(login: Annotated[str, Form()] = "", password: Annotated[str, Form()] = "") -> None:
+    def log_in(
+        request: Request,
+        response: Response,
+        login: Annotated[str, Form()] = "",
+        password: Annotated[str, Form()] = "",
+    ) -> None:
         expected = settings.password.get_secret_value()
         if not settings.login or not expected:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Вход не настроен на сервере")
@@ -207,6 +218,11 @@ def build_router(
         same_password = secrets.compare_digest(password.encode(), expected.encode())
         if not (same_login and same_password):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Неверный логин или пароль")
+        set_session(response, request, settings.login, session_key)
+
+    @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+    def log_out(response: Response) -> None:
+        clear_session(response)
 
     @router.post("/downloads", status_code=status.HTTP_202_ACCEPTED)
     def create_download(

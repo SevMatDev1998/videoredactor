@@ -187,7 +187,9 @@ npm run gen:api
 | `VT_FFMPEG_RENDER` | `ffmpeg` | ffmpeg с libass для сборки роликов |
 | `VT_LAMA_MODEL` | `models/lama/big-lama.pt` | модель LaMa для чистки в режимах "Среднее качество" и "Высокое качество" |
 | `VT_TEXT_READERS` | `["vision","rapid"]` на Mac, `["rapid"]` на других системах | включенные способы поиска текста, первый используется по умолчанию. На проде `["rapid"]`, Apple Vision там нет |
-| `VT_LOGIN`, `VT_PASSWORD` | пусто | логин и пароль для страницы входа. Пока не заданы, войти нельзя. Сейчас это только вход на страницы, сами запросы к API пока открыты |
+| `VT_LOGIN`, `VT_PASSWORD` | пусто | логин и пароль для страницы входа. Когда `VT_LOGIN` задан, все запросы к `/api` кроме `/api/health`, `/api/login` и `/api/logout` без cookie входа получают 401 "Нужно войти". Пока `VT_LOGIN` пустой, API открыт |
+| `VT_SESSION_KEY` | пусто | ключ, которым подписывается cookie входа. Если пустой, ключ создается заново при каждом запуске и всем приходится входить снова |
+| `VT_CLEAR_WORK_DIR` | `true` | очищать `VT_WORK_DIR` при запуске. На Modal `false`, там старые файлы удаляются раз в сутки через 3 дня |
 | `VT_TTS_MODEL` | `models/kokoro/kokoro-v1.0.onnx` | модель озвучки |
 | `VT_TTS_VOICES` | `models/kokoro/voices-v1.0.bin` | голоса для озвучки |
 | `VT_VOICE_CACHE_DIR` | `models/voices` | образцы голосов и эталонные записи для Chatterbox |
@@ -208,7 +210,8 @@ npm run gen:api
 | `POST` | `/api/cleanups/scan` | multipart: `video`, необязательные `reader` (`vision` или `rapid`, по умолчанию первый из `VT_TEXT_READERS`, выключенный способ получает 422) и `mode` (`quality` по умолчанию, `fast` или `best`, при `best` кадры просматриваются 4 раза в секунду). Ответ 202 с задачей вида `scan`, когда она готова, в `regions` лежат найденные места (`kind` text или logo, `x`, `y`, `w`, `h` в долях кадра, `start`, `end`, `text`) |
 | `POST` | `/api/cleanups` | form: `source_job` (id задачи `scan`), `regions` (JSON-массив мест из нее), `mode` (`quality` по умолчанию, `fast` или `best`). Ответ 202 с задачей вида `cleanup` |
 | `POST` | `/api/edits` | multipart: `source_job` (id скачанного видео), `start`, `end`, необязательные `translate_to`, `clean` (true/false), `clean_mode` (`quality`, `fast` или `best`), `reader` (как у `/api/cleanups/scan`), `voice` (только с английскими субтитрами, иначе 422), `music` и `music_volume`. Ответ 202 с задачей вида `edit` |
-| `POST` | `/api/login` | form: `login`, `password`. 204, если пара совпала с `VT_LOGIN` и `VT_PASSWORD`, иначе 401, или 503, если вход не настроен |
+| `POST` | `/api/login` | form: `login`, `password`. 204 и cookie `vt_session` (HttpOnly), если пара совпала с `VT_LOGIN` и `VT_PASSWORD`, иначе 401, или 503, если вход не настроен |
+| `POST` | `/api/logout` | 204, удаляет cookie входа |
 | `POST` | `/api/downloads` | form: `url` (только youtube.com, youtu.be и instagram.com, иначе 422), `mode` (`video` по умолчанию или `audio`). Ответ 202 с задачей вида `download` |
 | `POST` | `/api/voiceovers` | multipart: `image`, `text`, необязательные `music` и `music_volume` (0-1, по умолчанию 0.15) и `voice` (`kokoro-female` по умолчанию, `kokoro-male`, `chatterbox-female`, `chatterbox-male`). Ответ 202 с задачей вида `voiceover` |
 | `GET` | `/api/voices/{voice}/sample` | короткий образец голоса (wav), создается один раз |
@@ -229,3 +232,29 @@ docker compose up -d --build
 Образ пока работает только на CPU: в `python:3.13-slim` нет библиотек CUDA и cuDNN, поэтому `VT_DEVICE=cuda` внутри контейнера не заработает. Для сервера с NVIDIA нужен отдельный образ на базе `nvidia/cuda` с cuDNN и секция GPU в `docker-compose.yml`. Без Docker код на GPU работает, если CUDA стоит на самой машине.
 
 При остановке контейнера задачи из очереди отменяются, а временные файлы удаляются при следующем запуске.
+
+## Деплой на Modal
+
+`backend/modal_app.py` запускает то же приложение на [Modal](https://modal.com). Сайт и API работают на CPU, а каждая задача уходит во встроенную очередь Modal (`spawn`) и выполняется функцией на видеокарте L4. Задачи идут по одной, видеокарта выключается через 5 минут без работы. Статус задач хранится в `modal.Dict` `videotranslator-jobs`, видео в Volume `videotranslator-data`, модели в отдельном Volume `videotranslator-models`, поэтому после перезапуска ничего не теряется. Ollama запускается внутри той же функции. Образцы голосов делает отдельная функция, чтобы не ждать, пока закончится длинная задача. Если обработка упала на стороне Modal (таймаут, нехватка памяти), задача получает статус ошибки, а не висит вечно. Apple Vision на Modal выключен, текст ищет RapidOCR. Без `VT_SESSION_KEY` в secret сайт на Modal не запустится.
+
+Один раз:
+
+```bash
+cd backend
+.venv/bin/pip install -e ".[modal]"
+.venv/bin/modal setup
+.venv/bin/modal secret create videotranslator VT_HF_TOKEN=... VT_LOGIN=... VT_PASSWORD=... VT_SESSION_KEY=$(openssl rand -hex 32)
+.venv/bin/modal run modal_app.py::download_models
+```
+
+`download_models` скачивает в Volume моделей Kokoro, LaMa, `translategemma:12b`, Whisper, pyannote и Chatterbox.
+
+Каждый деплой:
+
+```bash
+cd frontend && npm run build
+cd ../backend && .venv/bin/modal deploy modal_app.py
+```
+
+Modal выдаст адрес вида `https://...modal.run`. Без входа API отвечает 401. Файлы больше 500 МБ не принимаются (`VT_MAX_UPLOAD_MB`), первая задача после простоя ждет 1-2 минуты, пока загрузятся модели.
+

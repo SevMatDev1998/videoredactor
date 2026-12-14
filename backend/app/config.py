@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     text_readers: list[TextReader] = Field(default_factory=default_text_readers, min_length=1)
     login: str = ""
     password: SecretStr = SecretStr("")
+    session_key: SecretStr = SecretStr("")
+    clear_work_dir: bool = True
 
     @property
     def max_upload_bytes(self) -> int:
