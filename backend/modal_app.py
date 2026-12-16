@@ -6,9 +6,10 @@ import httpx
 import modal
 
 from app.config import Settings
+from app.editor import EditorProject
 from app.jobs import JobRunner, JobStore
 from app.main import build_runner, create_app
-from app.remote import JsonTable, ModalQueue, RemoteSpeaker, WatchedTable
+from app.remote import JsonTable, ModalQueue, RemoteSpeaker, WatchedTable, retry
 from app.schemas import Voice
 from app.tts import LocalSpeaker
 from app.uploads import MAX_AGE_SECONDS, remove_older_than
@@ -63,6 +64,8 @@ image = (
         "/opt/tts/bin/pip install --no-build-isolation pkuseg",
         "/opt/tts/bin/pip install chatterbox-tts 'setuptools<81'",
     )
+    .apt_install("unzip")
+    .run_commands("curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -y")
     .env(ENVIRONMENT)
     .add_local_dir(HERE / "app", "/root/app")
     .add_local_dir(HERE / "scripts", "/root/scripts")
@@ -75,6 +78,7 @@ models = modal.Volume.from_name("videotranslator-models", create_if_missing=True
 jobs = modal.Dict.from_name("videotranslator-jobs", create_if_missing=True)
 calls = modal.Dict.from_name("videotranslator-calls", create_if_missing=True)
 secret = modal.Secret.from_name("videotranslator")
+instagram = modal.Secret.from_name("videotranslator-instagram")
 
 
 def start_ollama() -> subprocess.Popen[bytes]:
@@ -151,7 +155,7 @@ def render_voice_sample(text: str, voice: Voice, target: str) -> None:
     data.commit()
 
 
-@app.function(volumes={str(DATA): data}, secrets=[secret], timeout=900)
+@app.function(volumes={str(DATA): data}, secrets=[secret, instagram], timeout=900)
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
 def web() -> object:
@@ -164,7 +168,10 @@ def web() -> object:
         settings.work_dir, store, processor.process_job.spawn, data.commit, data.reload, calls
     )
     speaker = RemoteSpeaker(render_voice_sample.remote, data.reload)
-    return create_app(settings, speaker=speaker, store=store, queue=queue)
+    project = EditorProject(
+        settings.work_dir, lambda: retry(data.reload), lambda: retry(data.commit)
+    )
+    return create_app(settings, speaker=speaker, store=store, queue=queue, project=project)
 
 
 @app.function(volumes={str(DATA): data}, schedule=modal.Cron("0 4 * * *"))
@@ -172,7 +179,9 @@ def remove_old_files() -> int:
     data.reload()
     work_dir = Settings().work_dir
     work_dir.mkdir(parents=True, exist_ok=True)
-    removed = remove_older_than(work_dir, MAX_AGE_SECONDS, time.time())
+    removed = remove_older_than(
+        work_dir, MAX_AGE_SECONDS, time.time(), EditorProject(work_dir).owns
+    )
     data.commit()
     return removed
 

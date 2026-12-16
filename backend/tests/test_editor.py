@@ -1,0 +1,257 @@
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.editor import EditorProject
+from app.remote import FileTable
+from app.schemas import Segment
+from app.uploads import remove_older_than
+from tests.conftest import (
+    RENDER_FFMPEG,
+    FakeDownloader,
+    FakePublisher,
+    FakeSpeaker,
+    FakeTextDetector,
+    FakeTranscriber,
+    GrayInpainter,
+    MakeMedia,
+    requires_libass,
+)
+from tests.test_api import finish_download, make_client, post_edit, wait_for_status
+
+HELLO = [Segment(start=0.2, end=1, text="Hello")]
+
+
+class Studio:
+    def __init__(self, tmp_path: Path, video: Path) -> None:
+        self.work_dir = tmp_path / "work"
+        self.transcriber = FakeTranscriber(HELLO, detected="en")
+        self.speaker = FakeSpeaker()
+        self.detector = FakeTextDetector()
+        self.inpainter = GrayInpainter()
+        self._tmp_path = tmp_path
+        self._video = video
+
+    def open(self, **options: Any) -> TestClient:
+        return make_client(
+            self._tmp_path,
+            self.transcriber,
+            speaker=self.speaker,
+            downloader=FakeDownloader(self._video),
+            text_detector=self.detector,
+            inpainter=self.inpainter,
+            ffmpeg_render=RENDER_FFMPEG,
+            **options,
+        )
+
+
+@pytest.fixture
+def studio(tmp_path: Path, make_media: MakeMedia) -> Studio:
+    return Studio(tmp_path, make_media("long.mp4", seconds=3))
+
+
+def finish_edit(client: TestClient, source: str, **extra: str) -> dict[str, Any]:
+    response = post_edit(client, source, **extra)
+    assert response.status_code == 202, response.text
+    job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    return job
+
+
+@requires_libass
+def test_the_reel_and_its_settings_survive_a_restart(studio: Studio, make_media: MakeMedia) -> None:
+    track = make_media("track.m4a", seconds=3).read_bytes()
+    with studio.open() as client:
+        source = finish_download(client)
+        other = finish_download(client)
+        response = client.post(
+            "/api/edits",
+            data={
+                "source_job": source["id"],
+                "start": "0.5",
+                "end": "2",
+                "text": "Stay positive.",
+                "voice": "kokoro-male",
+                "music_volume": "0.3",
+                "music_start": "1",
+                "music_end": "2",
+            },
+            files={"music": ("calm.m4a", track)},
+        )
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+        assert job["status"] == "done", job["error"]
+
+    with studio.open() as client:
+        restored = client.get("/api/editor").json()
+        assert restored == job
+        assert restored["source_job"] == source["id"]
+        assert (restored["clip_start"], restored["clip_end"]) == (0.5, 2)
+        assert (restored["script"], restored["voice"]) == ("Stay positive.", "kokoro-male")
+        assert (restored["music_name"], restored["music_volume"]) == ("calm.m4a", 0.3)
+        assert (restored["music_start"], restored["music_end"]) == (1, 2)
+        assert client.get(f"/api/jobs/{job['id']}/video").status_code == 200
+        assert client.get(f"/api/jobs/{job['id']}/music").content == track
+        assert client.get(f"/api/jobs/{source['id']}").json()["title"] == source["title"]
+        assert client.get(f"/api/jobs/{source['id']}/video").status_code == 200
+        assert client.get(f"/api/jobs/{other['id']}").status_code == 404
+        assert not list(studio.work_dir.rglob(f"{other['id']}*"))
+
+
+@requires_libass
+def test_changing_only_the_music_repeats_nothing_else(
+    studio: Studio, make_media: MakeMedia
+) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        options = {"clean": "true", "voice": "kokoro-male"}
+        finish_edit(client, source, **options)
+        before = (studio.detector.frames, studio.inpainter.calls)
+        response = client.post(
+            "/api/edits",
+            data={"source_job": source, "start": "0", "end": "2", **options},
+            files={"music": ("calm.m4a", make_media("track.m4a", seconds=3).read_bytes())},
+        )
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    assert len(studio.transcriber.calls) == 1
+    assert studio.speaker.calls == [("Hello", "kokoro-male")]
+    assert (studio.detector.frames, studio.inpainter.calls) == before
+
+
+@requires_libass
+def test_changing_the_voice_repeats_only_the_voice(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, voice="kokoro-male")
+        finish_edit(client, source, voice="kokoro-female")
+    assert len(studio.transcriber.calls) == 1
+    assert studio.speaker.calls == [("Hello", "kokoro-male"), ("Hello", "kokoro-female")]
+
+
+@requires_libass
+def test_own_text_is_read_once_until_it_changes(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, text="Stay positive.")
+        finish_edit(client, source, text="Stay positive.", music_volume="0.5")
+        finish_edit(client, source, text="Keep going.")
+    assert [text for text, _ in studio.speaker.calls] == ["Stay positive.", "Keep going."]
+
+
+@requires_libass
+def test_another_piece_is_made_from_scratch(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, clean="true")
+        painted = studio.inpainter.calls
+        studio.detector.frames = 0
+        finish_edit(client, source, clean="true", end="1.5")
+    assert len(studio.transcriber.calls) == 2
+    assert studio.inpainter.calls > painted
+
+
+@requires_libass
+def test_a_new_reel_erases_the_current_one(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        job = finish_edit(client, source, clean="true", text="Stay positive.")
+        assert client.post("/api/editor/new").status_code == 204
+        assert client.get("/api/editor").json() is None
+        erased = client.get(f"/api/jobs/{job['id']}").json()
+        assert (erased["status"], erased["error"]) == (
+            "failed",
+            "Этот ролик удален, потому что начат новый",
+        )
+        assert [path for path in studio.work_dir.iterdir() if path.name != "jobs"] == []
+        finish_edit(client, finish_download(client)["id"])
+
+
+def test_a_new_reel_is_fine_when_there_is_none(studio: Studio) -> None:
+    with studio.open() as client:
+        assert client.get("/api/editor").json() is None
+        assert client.post("/api/editor/new").status_code == 204
+
+
+@requires_libass
+def test_another_video_does_not_replace_the_reel_silently(studio: Studio) -> None:
+    with studio.open() as client:
+        job = finish_edit(client, finish_download(client)["id"])
+        response = post_edit(client, finish_download(client)["id"])
+        assert response.status_code == 409
+        assert client.get("/api/editor").json()["id"] == job["id"]
+
+
+def test_a_reel_in_work_is_not_erased(studio: Studio) -> None:
+    gate = threading.Event()
+    studio.transcriber.gate = gate
+    with studio.open() as client:
+        post_edit(client, finish_download(client)["id"])
+        assert client.post("/api/editor/new").status_code == 409
+        gate.set()
+
+
+@requires_libass
+def test_a_reel_being_published_is_not_erased(studio: Studio) -> None:
+    gate = threading.Event()
+    with studio.open(publisher=FakePublisher(gate=gate)) as client:
+        job = finish_edit(client, finish_download(client)["id"], end="3")
+        published = client.post(f"/api/jobs/{job['id']}/publish", data={"target": "reels"})
+        assert published.status_code == 202, published.text
+        assert client.post("/api/editor/new").status_code == 409
+        gate.set()
+
+
+@requires_libass
+def test_an_interrupted_edit_keeps_its_settings(studio: Studio) -> None:
+    with studio.open() as client:
+        job = finish_edit(client, finish_download(client)["id"])
+    stored = FileTable(studio.work_dir / "jobs")
+    stored[job["id"]] = stored[job["id"]].replace('"status":"done"', '"status":"processing"')
+    with studio.open() as client:
+        restored = client.get("/api/editor").json()
+    assert restored["status"] == "failed"
+    assert restored["clip_end"] == 2
+
+
+def test_file_table_refuses_unsafe_names(tmp_path: Path) -> None:
+    table = FileTable(tmp_path)
+    assert table.get("../secret") is None
+    with pytest.raises(KeyError):
+        table["../secret"] = "text"
+
+
+def test_erasing_loads_fresh_files_and_saves_the_result(tmp_path: Path) -> None:
+    steps: list[str] = []
+
+    def load() -> None:
+        steps.append("load")
+        (tmp_path / "edit1.mp4").write_bytes(b"video")
+
+    project = EditorProject(tmp_path, load, lambda: steps.append("save"))
+    project.add("source1", "edit1")
+    project.erase()
+    assert steps == ["load", "save"]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_daily_cleanup_keeps_the_current_reel(tmp_path: Path) -> None:
+    project = EditorProject(tmp_path)
+    project.add("source1", "edit1")
+    for name in ("source1.mp4", "edit1.mp4", "edit1.music.m4a", "other.mp4"):
+        (tmp_path / name).write_bytes(b"x")
+    assert remove_older_than(tmp_path, 0, time.time() + 10, project.owns) == 1
+    assert not (tmp_path / "other.mp4").exists()
+
+
+@requires_libass
+def test_a_forgotten_reel_does_not_block_a_new_one(studio: Studio) -> None:
+    with studio.open() as client:
+        job = finish_edit(client, finish_download(client)["id"])
+        (studio.work_dir / "jobs" / f"{job['id']}.json").unlink()
+        assert client.get("/api/editor").json() is None
+        fresh = finish_edit(client, finish_download(client)["id"])
+        assert client.get("/api/editor").json()["id"] == fresh["id"]

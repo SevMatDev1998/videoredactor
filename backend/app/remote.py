@@ -5,6 +5,8 @@ from typing import Protocol
 
 from app.jobs import JobStore, JobTable, output_path
 from app.schemas import Job, Voice
+from app.transcription import ProgressCallback
+from app.tts import Phrase, ignore_progress
 
 SUBMIT_ERROR_MESSAGE = "Не удалось поставить задачу в очередь, попробуй еще раз"
 CRASH_MESSAGE = "Обработка прервалась на сервере, попробуй еще раз"
@@ -46,6 +48,35 @@ class JsonTable:
         return Job.model_validate_json(text) if text else None
 
 
+class FileTable:
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+
+    def _path(self, key: str) -> Path:
+        if not key.isalnum():
+            raise KeyError(key)
+        return self._folder / f"{key}.json"
+
+    def __getitem__(self, key: str) -> str:
+        text = self.get(key)
+        if text is None:
+            raise KeyError(key)
+        return text
+
+    def __setitem__(self, key: str, value: str) -> None:
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(".partial")
+        partial.write_text(value, encoding="utf-8")
+        partial.replace(path)
+
+    def get(self, key: str) -> str | None:
+        try:
+            return self._path(key).read_text(encoding="utf-8")
+        except (KeyError, FileNotFoundError):
+            return None
+
+
 class WatchedTable:
     def __init__(self, inner: JobTable, calls: TextTable, crashed: Callable[[str], bool]) -> None:
         self._inner = inner
@@ -74,7 +105,7 @@ def _name(path: Path | None) -> str | None:
     return path.name if path else None
 
 
-def _attempt(action: Callable[[], object], attempts: int) -> None:
+def retry(action: Callable[[], object], attempts: int = COMMIT_ATTEMPTS) -> None:
     for left in range(attempts - 1, -1, -1):
         try:
             action()
@@ -109,7 +140,7 @@ class ModalQueue:
         music: Path | None = None,
     ) -> None:
         try:
-            _attempt(self._commit, COMMIT_ATTEMPTS)
+            retry(self._commit)
             call = self._spawn(job_id, _name(media), _name(image), _name(music))
         except Exception:
             self._store.update(job_id, status="failed", error=SUBMIT_ERROR_MESSAGE)
@@ -134,3 +165,10 @@ class RemoteSpeaker:
     def speak(self, text: str, voice: Voice, target: Path) -> None:
         self._render(text, voice, str(target))
         self._reload()
+
+    def speak_all(
+        self, phrases: list[Phrase], voice: Voice, on_progress: ProgressCallback = ignore_progress
+    ) -> None:
+        for done, (text, target) in enumerate(phrases, 1):
+            self.speak(text, voice, target)
+            on_progress(done / len(phrases))

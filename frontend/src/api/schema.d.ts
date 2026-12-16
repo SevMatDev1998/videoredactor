@@ -191,6 +191,57 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/editor': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Current Edit */
+    get: operations['current_edit_api_editor_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/editor/new': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Start New Reel */
+    post: operations['start_new_reel_api_editor_new_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}/music': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Download Music */
+    get: operations['download_music_api_jobs__job_id__music_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/voiceovers': {
     parameters: {
       query?: never
@@ -253,6 +304,57 @@ export interface paths {
     get: operations['download_video_api_jobs__job_id__video_get']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/instagram': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Instagram Account */
+    get: operations['instagram_account_api_instagram_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/instagram/posts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Instagram Posts */
+    get: operations['instagram_posts_api_instagram_posts_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}/publish': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Publish */
+    post: operations['publish_api_jobs__job_id__publish_post']
     delete?: never
     options?: never
     head?: never
@@ -333,6 +435,13 @@ export interface components {
        * @default 0.15
        */
       music_volume: number
+      /**
+       * Music Start
+       * @default 0
+       */
+      music_start: number
+      /** Music End */
+      music_end?: number | null
     }
     /** Body_create_download_api_downloads_post */
     Body_create_download_api_downloads_post: {
@@ -368,6 +477,11 @@ export interface components {
       clean_mode: 'fast' | 'quality' | 'best'
       /** Voice */
       voice?: ('kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male') | null
+      /**
+       * Text
+       * @default
+       */
+      text: string
       /** Reader */
       reader?: ('vision' | 'rapid') | null
       /** Music */
@@ -377,6 +491,13 @@ export interface components {
        * @default 0.15
        */
       music_volume: number
+      /**
+       * Music Start
+       * @default 0
+       */
+      music_start: number
+      /** Music End */
+      music_end?: number | null
     }
     /** Body_create_job_api_jobs_post */
     Body_create_job_api_jobs_post: {
@@ -442,6 +563,13 @@ export interface components {
        * @default 0.15
        */
       music_volume: number
+      /**
+       * Music Start
+       * @default 0
+       */
+      music_start: number
+      /** Music End */
+      music_end?: number | null
     }
     /** Body_log_in_api_login_post */
     Body_log_in_api_login_post: {
@@ -455,6 +583,19 @@ export interface components {
        * @default
        */
       password: string
+    }
+    /** Body_publish_api_jobs__job_id__publish_post */
+    Body_publish_api_jobs__job_id__publish_post: {
+      /**
+       * Target
+       * @enum {string}
+       */
+      target: 'reels' | 'stories'
+      /**
+       * Caption
+       * @default
+       */
+      caption: string
     }
     /** Body_scan_for_cleanup_api_cleanups_scan_post */
     Body_scan_for_cleanup_api_cleanups_scan_post: {
@@ -477,6 +618,29 @@ export interface components {
       /** Detail */
       detail?: components['schemas']['ValidationError'][]
     }
+    /** InstagramAccount */
+    InstagramAccount: {
+      /** Id */
+      id: string
+      /** Username */
+      username: string
+    }
+    /** InstagramPost */
+    InstagramPost: {
+      /** Id */
+      id: string
+      /** Permalink */
+      permalink: string
+      /** Timestamp */
+      timestamp: string
+      /**
+       * Caption
+       * @default
+       */
+      caption: string
+      /** Image Url */
+      image_url?: string | null
+    }
     /** Job */
     Job: {
       /** Id */
@@ -486,7 +650,16 @@ export interface components {
        * @default transcript
        * @enum {string}
        */
-      kind: 'transcript' | 'reel' | 'clip' | 'voiceover' | 'download' | 'scan' | 'cleanup' | 'edit'
+      kind:
+        | 'transcript'
+        | 'reel'
+        | 'clip'
+        | 'voiceover'
+        | 'download'
+        | 'scan'
+        | 'cleanup'
+        | 'edit'
+        | 'publish'
       /**
        * Status
        * @enum {string}
@@ -547,6 +720,23 @@ export interface components {
        * @enum {string}
        */
       text_reader: 'vision' | 'rapid'
+      /** Publish Target */
+      publish_target?: ('reels' | 'stories') | null
+      /** Post Url */
+      post_url?: string | null
+      /** Source Job */
+      source_job?: string | null
+      /**
+       * Script
+       * @default
+       */
+      script: string
+      /** Music Name */
+      music_name?: string | null
+      /** Music Start */
+      music_start?: number | null
+      /** Music End */
+      music_end?: number | null
     }
     /** Region */
     Region: {
@@ -935,6 +1125,73 @@ export interface operations {
       }
     }
   }
+  current_edit_api_editor_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Job'] | null
+        }
+      }
+    }
+  }
+  start_new_reel_api_editor_new_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  download_music_api_jobs__job_id__music_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   create_voiceover_api_voiceovers_post: {
     parameters: {
       query?: never
@@ -1045,6 +1302,81 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  instagram_account_api_instagram_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InstagramAccount'] | null
+        }
+      }
+    }
+  }
+  instagram_posts_api_instagram_posts_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InstagramPost'][]
+        }
+      }
+    }
+  }
+  publish_api_jobs__job_id__publish_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/x-www-form-urlencoded': components['schemas']['Body_publish_api_jobs__job_id__publish_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Job']
+        }
       }
       /** @description Validation Error */
       422: {

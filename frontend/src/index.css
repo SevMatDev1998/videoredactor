@@ -1,17 +1,19 @@
 :root {
-  --bg: #f7f7f8;
+  --bg: #f4f5f7;
   --surface: #ffffff;
-  --text: #1c1c21;
-  --muted: #6b6b76;
-  --border: #e2e2e6;
-  --accent: #3b5bdb;
-  --accent-soft: rgba(59, 91, 219, 0.08);
+  --text: #1b1f2a;
+  --muted: #5c6373;
+  --border: #dfe2e9;
+  --accent: #3350c8;
+  --accent-soft: #e9edfb;
+  --on-accent: #ffffff;
   --danger: #c92a2a;
   --radius: 12px;
 
   color-scheme: light dark;
   font:
-    16px/1.5 system-ui,
+    16px/1.5 'Golos Text Variable',
+    system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
@@ -23,13 +25,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131316;
-    --surface: #1c1c21;
-    --text: #ececf1;
-    --muted: #9a9aa6;
-    --border: #2e2e35;
-    --accent: #748ffc;
-    --accent-soft: rgba(116, 143, 252, 0.12);
+    --bg: #1a1a1d;
+    --surface: #242428;
+    --text: #f3f1ee;
+    --muted: #b0adaa;
+    --border: #3b3b42;
+    --accent: #ff9b54;
+    --accent-soft: rgba(255, 155, 84, 0.14);
+    --on-accent: #26150a;
     --danger: #ff8787;
   }
 }

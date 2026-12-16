@@ -1,5 +1,6 @@
 import shutil
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -15,17 +16,27 @@ def too_large_detail(max_mb: int) -> str:
     return f"Файл больше {max_mb} МБ"
 
 
-def clear_dir(path: Path) -> None:
+def keep_nothing(_: Path) -> bool:
+    return False
+
+
+def clear_dir(path: Path, keep: Callable[[Path], bool] = keep_nothing) -> None:
     path.mkdir(parents=True, exist_ok=True)
-    for child in path.iterdir():
+    for child in [child for child in path.iterdir() if not keep(child)]:
         if child.is_dir():
             shutil.rmtree(child)
         else:
             child.unlink()
 
 
-def remove_older_than(path: Path, max_age_seconds: float, now: float) -> int:
-    old = [child for child in path.iterdir() if child.stat().st_mtime < now - max_age_seconds]
+def remove_older_than(
+    path: Path, max_age_seconds: float, now: float, keep: Callable[[Path], bool] = keep_nothing
+) -> int:
+    old = [
+        child
+        for child in path.iterdir()
+        if child.stat().st_mtime < now - max_age_seconds and not keep(child)
+    ]
     for child in old:
         if child.is_dir():
             shutil.rmtree(child)

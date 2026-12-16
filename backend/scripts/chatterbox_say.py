@@ -25,6 +25,7 @@ from chatterbox.tts_turbo import ChatterboxTurboTTS  # noqa: E402
 from sentences import split_text  # noqa: E402
 
 PAUSE_SECONDS = 0.25
+DONE = "chatterbox: line done"
 
 
 def pick_device() -> str:
@@ -34,15 +35,18 @@ def pick_device() -> str:
 
 
 def main() -> None:
-    text, reference, target = sys.argv[1:4]
+    reference, *pairs = sys.argv[1:]
     model = ChatterboxTurboTTS.from_pretrained(device=pick_device())
     pause = torch.zeros(1, int(model.sr * PAUSE_SECONDS))
-    parts = []
-    for chunk in split_text(text):
-        with torch.inference_mode():
-            parts.append(model.generate(chunk, audio_prompt_path=reference).cpu())
-        parts.append(pause)
-    torchaudio.save(target, torch.cat(parts[:-1], dim=1), model.sr)
+    model.prepare_conditionals(reference, exaggeration=0.0)
+    for text, target in zip(pairs[::2], pairs[1::2], strict=True):
+        parts = []
+        for chunk in split_text(text):
+            with torch.inference_mode():
+                parts.append(model.generate(chunk).cpu())
+            parts.append(pause)
+        torchaudio.save(target, torch.cat(parts[:-1], dim=1), model.sr)
+        print(DONE, flush=True)
 
 
 if __name__ == "__main__":

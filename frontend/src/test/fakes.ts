@@ -19,6 +19,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     clean: false,
     clean_mode: 'quality',
     text_reader: 'vision',
+    script: '',
     error: null,
     ...overrides,
   }
@@ -42,11 +43,12 @@ export function stubFetch(...responses: Response[]) {
     if (!next) throw new Error('no response stubbed')
     return next.clone()
   })
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-    input === '/api/text-readers'
-      ? Promise.resolve(jsonResponse(TEXT_READERS))
-      : fetchMock(input, init),
-  )
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input === '/api/text-readers') return Promise.resolve(jsonResponse(TEXT_READERS))
+    if (input === '/api/instagram') return Promise.resolve(jsonResponse(null))
+    if (input === '/api/editor') return Promise.resolve(jsonResponse(null))
+    return fetchMock(input, init)
+  })
   return fetchMock
 }
 

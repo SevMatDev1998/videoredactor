@@ -3,23 +3,33 @@ import re
 import secrets
 import shutil
 import threading
+import unicodedata
 import uuid
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import TypeAdapter, ValidationError
 
 from app.auth import clear_session, set_session
+from app.cleanup import CleanupError, probe_duration
 from app.config import Settings
+from app.editor import EditorProject
+from app.instagram import InstagramError
 from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore
-from app.reels import clip_range_error
+from app.publishing import MAX_CAPTION_LENGTH, PUBLISHABLE_KINDS, PublishQueue, video_error
+from app.reels import RenderError, clip_range_error, cut_audio
+from app.remote import WAITING
 from app.schemas import (
     CleanMode,
     DownloadMode,
+    InstagramAccount,
+    InstagramPost,
     Job,
     Language,
+    PublishTarget,
     Region,
     TargetLanguage,
     TextReader,
@@ -40,6 +50,13 @@ from app.youtube import is_supported_url
 
 ExportFormat = Literal["srt", "txt"]
 DEFAULT_MUSIC_VOLUME = 0.15
+DEFAULT_VOICE: Voice = "kokoro-female"
+UNREADABLE_TEXT_MESSAGE = "Голоса читают только английский текст"
+MUSIC_RANGE_MESSAGE = "Проверь начало и конец музыки: они должны быть внутри трека"
+OTHER_REEL_MESSAGE = "В редакторе уже открыт другой ролик. Обнови страницу"
+REEL_IN_WORK_MESSAGE = "Ролик еще делается, подожди немного"
+REEL_PUBLISHING_MESSAGE = "Ролик публикуется, подожди немного"
+REEL_ERASED_MESSAGE = "Этот ролик удален, потому что начат новый"
 MusicVolume = Annotated[float, Form(ge=0, le=1)]
 
 UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
@@ -49,6 +66,11 @@ MAX_TITLE_LENGTH = 120
 def output_filename(job: Job, suffix: str) -> str:
     title = " ".join(UNSAFE_FILENAME.sub(" ", job.title or "").split())[:MAX_TITLE_LENGTH]
     return f"{title or f'{job.kind}-{job.id}'}{suffix}"
+
+
+def is_readable(text: str) -> bool:
+    letters = [char for char in text if char.isalpha()]
+    return bool(letters) and all(unicodedata.name(char, "").startswith("LATIN") for char in letters)
 
 
 def link_or_copy(source: Path, target: Path) -> None:
@@ -73,7 +95,9 @@ def build_router(
     worker: JobQueue,
     can_diarize: bool,
     speaker: Speaker,
+    project: EditorProject,
     session_key: str = "",
+    publishing: PublishQueue | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     sample_lock = threading.Lock()
@@ -92,11 +116,30 @@ def build_router(
                 status.HTTP_413_CONTENT_TOO_LARGE, too_large_detail(settings.max_upload_mb)
             ) from exc
 
-    async def save_music(music: UploadFile | None, *uploaded: Path) -> Path | None:
+    def trim_music(track: Path, start: float, end: float | None) -> Path:
+        try:
+            if not 0 <= start < probe_duration(track) or (end is not None and not end > start):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, MUSIC_RANGE_MESSAGE)
+            piece = settings.work_dir / f"{uuid.uuid4().hex}.m4a"
+            cut_audio(track, start, end, piece, settings.ffmpeg_render)
+            return piece
+        except (CleanupError, RenderError) as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Не удалось прочитать файл с музыкой"
+            ) from exc
+        finally:
+            track.unlink(missing_ok=True)
+
+    async def save_music(
+        music: UploadFile | None, start: float, end: float | None, *uploaded: Path
+    ) -> Path | None:
         if music is None:
             return None
         try:
-            return await save(music, MUSIC_EXTENSIONS)
+            track = await save(music, MUSIC_EXTENSIONS)
+            if start == 0 and end is None:
+                return track
+            return await run_in_threadpool(trim_music, track, start, end)
         except HTTPException:
             for path in uploaded:
                 path.unlink(missing_ok=True)
@@ -246,6 +289,8 @@ def build_router(
         translate_to: Annotated[TargetLanguage | None, Form()] = None,
         music: Annotated[UploadFile | None, File()] = None,
         music_volume: MusicVolume = DEFAULT_MUSIC_VOLUME,
+        music_start: Annotated[float, Form()] = 0,
+        music_end: Annotated[float | None, Form()] = None,
     ) -> Job:
         if problem := clip_range_error(start, end):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
@@ -255,7 +300,7 @@ def build_router(
             media = downloaded_video(source_job)
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Загрузи видео")
-        track = await save_music(music, media)
+        track = await save_music(music, music_start, music_end, media)
         job = store.create(
             language,
             kind="clip",
@@ -276,45 +321,102 @@ def build_router(
         clean: Annotated[bool, Form()] = False,
         clean_mode: Annotated[CleanMode, Form()] = "quality",
         voice: Annotated[Voice | None, Form()] = None,
+        text: Annotated[str, Form()] = "",
         reader: Annotated[TextReader | None, Form()] = None,
         music: Annotated[UploadFile | None, File()] = None,
         music_volume: MusicVolume = DEFAULT_MUSIC_VOLUME,
+        music_start: Annotated[float, Form()] = 0,
+        music_end: Annotated[float | None, Form()] = None,
     ) -> Job:
         text_reader = enabled_reader(reader)
         if problem := clip_range_error(start, end):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        script = text.strip()
+        if script:
+            if not is_readable(script):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNREADABLE_TEXT_MESSAGE)
+            voice = voice or DEFAULT_VOICE
+            translate_to = None
         if voice and translate_to not in (None, "en"):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, ENGLISH_ONLY_MESSAGE)
         media = downloaded_video(source_job)
-        track = await save_music(music, media)
+        if any(edit.source_job != source_job for edit in project_edits()):
+            media.unlink(missing_ok=True)
+            raise HTTPException(status.HTTP_409_CONFLICT, OTHER_REEL_MESSAGE)
+        track = await save_music(music, music_start, music_end, media)
         job = store.create(
             "auto",
             kind="edit",
+            source_job=source_job,
+            script=script,
+            music_name=music.filename if music else None,
+            music_start=music_start if music else None,
+            music_end=music_end if music else None,
             clip_start=start,
             clip_end=end,
             translate_to=translate_to,
             clean=clean,
             clean_mode=clean_mode,
             text_reader=text_reader,
+            text=script,
             voice=voice,
             music_volume=music_volume if track else None,
         )
+        if music and track:
+            await music.seek(0)
+            with music_path(job).open("wb") as kept:
+                await run_in_threadpool(shutil.copyfileobj, music.file, kept)
+        project.add(source_job, job.id)
         worker.submit(job.id, media, music=track)
         return job
+
+    def music_path(job: Job) -> Path:
+        suffix = Path(job.music_name or "").suffix.lower()
+        return settings.work_dir / f"{job.id}.music{suffix}"
+
+    def project_edits() -> list[Job]:
+        state = project.read()
+        found = [store.get(job_id) for job_id in state.edits] if state else []
+        return [job for job in found if job]
+
+    @router.get("/editor")
+    def current_edit() -> Job | None:
+        edits = project_edits()
+        return edits[-1] if edits else None
+
+    @router.post("/editor/new", status_code=status.HTTP_204_NO_CONTENT)
+    def start_new_reel() -> None:
+        edits = project_edits()
+        if any(job.status in WAITING for job in edits):
+            raise HTTPException(status.HTTP_409_CONFLICT, REEL_IN_WORK_MESSAGE)
+        if publishing and publishing.busy:
+            raise HTTPException(status.HTTP_409_CONFLICT, REEL_PUBLISHING_MESSAGE)
+        project.erase()
+        for job in edits:
+            store.update(job.id, status="failed", error=REEL_ERASED_MESSAGE)
+
+    @router.get("/jobs/{job_id}/music", response_class=FileResponse)
+    def download_music(job_id: str) -> FileResponse:
+        job = find_job(job_id)
+        if not job.music_name or not music_path(job).is_file():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "У этого ролика нет музыки")
+        return FileResponse(music_path(job), filename=job.music_name)
 
     @router.post("/voiceovers", status_code=status.HTTP_202_ACCEPTED)
     async def create_voiceover(
         image: Annotated[UploadFile, File()],
         text: Annotated[str, Form()],
-        voice: Annotated[Voice, Form()] = "kokoro-female",
+        voice: Annotated[Voice, Form()] = DEFAULT_VOICE,
         music: Annotated[UploadFile | None, File()] = None,
         music_volume: MusicVolume = DEFAULT_MUSIC_VOLUME,
+        music_start: Annotated[float, Form()] = 0,
+        music_end: Annotated[float | None, Form()] = None,
     ) -> Job:
         script = text.strip()
         if not script:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Добавь текст для озвучки")
         picture = await save(image, IMAGE_EXTENSIONS)
-        track = await save_music(music, picture)
+        track = await save_music(music, music_start, music_end, picture)
         job = store.create(
             "en",
             kind="voiceover",
@@ -356,6 +458,47 @@ def build_router(
         return FileResponse(
             output, media_type=media_type, filename=output_filename(job, output.suffix)
         )
+
+    @router.get("/instagram")
+    def instagram_account() -> InstagramAccount | None:
+        try:
+            return publishing.account() if publishing else None
+        except InstagramError as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+    @router.get("/instagram/posts")
+    def instagram_posts() -> list[InstagramPost]:
+        try:
+            return publishing.posts() if publishing else []
+        except InstagramError as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+    @router.post("/jobs/{job_id}/publish", status_code=status.HTTP_202_ACCEPTED)
+    def publish(
+        job_id: str,
+        target: Annotated[PublishTarget, Form()],
+        caption: Annotated[str, Form(max_length=MAX_CAPTION_LENGTH)] = "",
+    ) -> Job:
+        source = find_job(job_id)
+        if publishing is None:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Instagram не подключен на сервере"
+            )
+        if source.kind not in PUBLISHABLE_KINDS:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Опубликовать можно только готовый ролик"
+            )
+        video = worker.output_path(source)
+        if source.status != "done" or not video.exists():
+            raise HTTPException(status.HTTP_409_CONFLICT, "Ролик еще не готов")
+        if problem := video_error(video, target):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        job = publishing.submit(video, target, caption.strip())
+        if job is None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Другой ролик уже публикуется, подожди немного"
+            )
+        return job
 
     @router.get("/jobs/{job_id}/{export_format}", response_class=PlainTextResponse)
     def download(

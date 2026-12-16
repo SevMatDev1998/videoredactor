@@ -4,8 +4,10 @@ from pathlib import Path
 import pytest
 
 from app.youtube import (
+    REFUSED_MESSAGE,
     DownloadError,
     YtDlpDownloader,
+    describe_failure,
     ensure_h264,
     is_supported_url,
     ydl_options,
@@ -137,3 +139,18 @@ def test_ensure_h264_leaves_h264_untouched(tmp_path: Path) -> None:
 def test_options_let_youtube_run_javascript(tmp_path: Path) -> None:
     options = ydl_options("video", tmp_path / "out.mp4", lambda _: None)
     assert options["js_runtimes"] == {"deno": {}, "node": {}, "bun": {}}
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies",
+        "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+    ],
+)
+def test_explains_when_the_site_refuses_the_server(reason: str) -> None:
+    assert describe_failure(reason) == REFUSED_MESSAGE
+
+
+def test_keeps_the_reason_of_other_failures() -> None:
+    assert describe_failure("Private video") == "Не удалось скачать видео: Private video"

@@ -328,3 +328,18 @@ def cut_video(media: Path, start: float, duration: float, target: Path, ffmpeg: 
     except RenderError:
         target.unlink(missing_ok=True)
         raise
+
+
+def cut_audio(source: Path, start: float, end: float | None, target: Path, ffmpeg: str) -> None:
+    duration = None if end is None else end - start
+    try:
+        _run(
+            [
+                *(ffmpeg, "-nostdin", "-loglevel", "error", "-y"),
+                *piece_args(start, duration),
+                *("-i", str(source), "-map", "0:a:0", "-c:a", "aac", "-b:a", "192k", str(target)),
+            ]
+        )
+    except RenderError:
+        target.unlink(missing_ok=True)
+        raise

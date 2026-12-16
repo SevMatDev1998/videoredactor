@@ -7,13 +7,17 @@ export function PageIntro({ page }: { page: Page }) {
   return (
     <header className="page-intro">
       <h2>{t(`pages.${page.id}.title`)}</h2>
-      <p className="page-intro__summary">{t(`pages.${page.id}.summary`)}</p>
-      <h3>{t('app.howTo')}</h3>
-      <ol className="page-intro__steps">
-        {steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
+      <details className="page-intro__help">
+        <summary>
+          <h3>{t('app.howTo')}</h3>
+        </summary>
+        <p className="page-intro__summary">{t(`pages.${page.id}.summary`)}</p>
+        <ol className="page-intro__steps">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </details>
     </header>
   )
 }

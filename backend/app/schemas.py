@@ -5,7 +5,10 @@ from pydantic import BaseModel
 Language = Literal["auto", "ru", "hy", "en"]
 JobStatus = Literal["queued", "processing", "done", "failed"]
 TargetLanguage = Literal["ru", "hy", "en"]
-JobKind = Literal["transcript", "reel", "clip", "voiceover", "download", "scan", "cleanup", "edit"]
+JobKind = Literal[
+    "transcript", "reel", "clip", "voiceover", "download", "scan", "cleanup", "edit", "publish"
+]
+PublishTarget = Literal["reels", "stories"]
 DownloadMode = Literal["video", "audio"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
@@ -66,3 +69,23 @@ class Job(BaseModel):
     clean: bool = False
     clean_mode: CleanMode = "quality"
     text_reader: TextReader = "vision"
+    publish_target: PublishTarget | None = None
+    post_url: str | None = None
+    source_job: str | None = None
+    script: str = ""
+    music_name: str | None = None
+    music_start: float | None = None
+    music_end: float | None = None
+
+
+class InstagramAccount(BaseModel):
+    id: str
+    username: str
+
+
+class InstagramPost(BaseModel):
+    id: str
+    permalink: str
+    timestamp: str
+    caption: str = ""
+    image_url: str | None = None

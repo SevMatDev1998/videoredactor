@@ -1,25 +1,30 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import {
   createDownload,
   createEdit,
   type CleanMode,
   videoUrl,
   voiceSampleUrl,
-  type MusicChoice,
   type TargetLanguage,
   type TextReader,
   type Voice,
 } from '../api/client'
-import { EMPTY_RANGE, readRange, type RangeText } from '../format'
+import { EMPTY_RANGE, exactClock, readRange, toRangeText, type RangeText } from '../format'
+import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
+import { useMusic } from '../hooks/useMusic'
 import { useRenderJob } from '../hooks/useRenderJob'
+import { EDITOR } from '../pages'
 import { VOICES } from '../voices'
 import { CleanModeSelect } from './CleanModeSelect'
 import { TextReaderSelect } from './TextReaderSelect'
 import { pickReader } from '../textReaders'
 import { JobProgress } from './JobProgress'
 import { MusicPicker } from './MusicPicker'
+import { NewReel } from './NewReel'
 import { RangePicker } from './RangePicker'
+import { Step } from './Step'
 import { LaunchStatus } from './LaunchStatus'
 import { TranslationSelect } from './TranslationSelect'
 import { useTranslation } from 'react-i18next'
@@ -27,26 +32,60 @@ import { useTranslation } from 'react-i18next'
 interface Props {
   pollIntervalMs?: number
   readers?: TextReader[]
+  onNew: () => void
 }
+
+interface FormProps extends Props {
+  draft: Draft | null
+}
+
+type TextSource = 'video' | 'own'
 
 const speaksEnglish = (language: TargetLanguage | null) => language === null || language === 'en'
 
-export function VideoEditor({ pollIntervalMs = 2000, readers = [] }: Props) {
+export function VideoEditor(props: Props) {
+  const { draft, error } = useDraft()
+  return (
+    <>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <EditorForm key={draft?.edit.id} draft={draft} {...props} />
+    </>
+  )
+}
+
+function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormProps) {
   const { t } = useTranslation()
+  const saved = draft?.edit
+  const [editId, setEditId] = useState(saved?.id)
   const [url, setUrl] = useState('')
-  const [rangeText, setRangeText] = useState<RangeText>(EMPTY_RANGE)
-  const [clean, setClean] = useState(false)
-  const [cleanMode, setCleanMode] = useState<CleanMode>('quality')
-  const [reader, setReader] = useState<TextReader | null>(null)
+  const [rangeText, setRangeText] = useState<RangeText>(() =>
+    saved
+      ? {
+          ...toRangeText(saved.clip_start, saved.clip_end),
+          start: exactClock(saved.clip_start ?? 0),
+        }
+      : EMPTY_RANGE,
+  )
+  const [clean, setClean] = useState(saved?.clean ?? false)
+  const [cleanMode, setCleanMode] = useState<CleanMode>(saved?.clean_mode ?? 'quality')
+  const [reader, setReader] = useState<TextReader | null>(saved?.text_reader ?? null)
   const textReader = pickReader(readers, reader)
-  const [translateTo, setTranslateTo] = useState<TargetLanguage | null>(null)
-  const [dubbing, setDubbing] = useState(false)
-  const [voice, setVoice] = useState<Voice>('kokoro-female')
-  const [music, setMusic] = useState<MusicChoice | null>(null)
+  const [translateTo, setTranslateTo] = useState<TargetLanguage | null>(saved?.translate_to ?? null)
+  const [textSource, setTextSource] = useState<TextSource>(saved?.script ? 'own' : 'video')
+  const [text, setText] = useState(saved?.script ?? '')
+  const [dubbing, setDubbing] = useState(Boolean(saved?.voice && !saved.script))
+  const [voice, setVoice] = useState<Voice>(saved?.voice ?? 'kokoro-female')
+  const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
-  const source = download.job?.status === 'done' ? download.job : null
+  const source = download.job?.status === 'done' ? download.job : (draft?.source ?? null)
   const link = url.trim()
+  const ownText = textSource === 'own'
+  const script = text.trim()
   const busy = download.busy || launch.uploading
   const { range } = readRange(rangeText)
   const start = range?.start
@@ -69,130 +108,219 @@ export function VideoEditor({ pollIntervalMs = 2000, readers = [] }: Props) {
       clean,
       clean_mode: cleanMode,
       text_reader: textReader,
-      translate_to: translateTo,
-      voice: dubbing ? voice : null,
+      translate_to: ownText ? null : translateTo,
+      voice: ownText || dubbing ? voice : null,
+      text: ownText ? script : '',
     }
-    void launch.launch(() => createEdit(source, start, end, options, music))
+    void launch.launch(async () => {
+      const job = await createEdit(source, start, end, options, music.choice)
+      setEditId(job.id)
+      return job
+    })
+  }
+
+  const cleaning = t(clean ? `cleanup.${cleanMode}` : 'editor.noCleaning')
+  const textValue = ownText
+    ? t('editor.ownText')
+    : translateTo
+      ? t(`languages.${translateTo}`)
+      : t('common.asInVideo')
+  const speaks = ownText || dubbing
+
+  if (!source) {
+    return (
+      <section className="upload">
+        <h3 className="editor__question">{t('editor.question')}</h3>
+        <div className="editor__start">
+          <label className="field">
+            <span>{t('common.linkLabel')}</span>
+            <input
+              className="youtube__url"
+              type="url"
+              aria-label={t('common.videoLink')}
+              placeholder={t('common.linkPlaceholder')}
+              value={url}
+              disabled={busy}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </label>
+          <button type="button" className="button" disabled={!link || busy} onClick={load}>
+            {t('editor.load')}
+          </button>
+        </div>
+        {download.uploading && <p className="status">{t('common.sendingLink')}</p>}
+        {download.job && !download.finished && <JobProgress job={download.job} />}
+        {download.error && (
+          <p className="error" role="alert">
+            {download.error}
+          </p>
+        )}
+      </section>
+    )
   }
 
   return (
-    <section className="upload">
-      <label className="field">
-        <span>{t('common.linkLabel')}</span>
-        <input
-          className="youtube__url"
-          type="url"
-          aria-label={t('common.videoLink')}
-          placeholder={t('common.linkPlaceholder')}
-          value={url}
+    <section className="editor">
+      <div className="editor__header">
+        <p className="youtube__title">{source.title}</p>
+        <div className="editor__reel">
+          {editId && (
+            <Link className="button button--ghost" to={`${EDITOR.path}/${editId}`}>
+              {t('editor.lastResult')}
+            </Link>
+          )}
+          <NewReel onNew={onNew} />
+        </div>
+      </div>
+
+      <div className="editor__player">
+        <RangePicker
+          src={videoUrl(source.id)}
+          value={rangeText}
           disabled={busy}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={setRangeText}
         />
-      </label>
-      <button type="button" className="button" disabled={!link || busy} onClick={load}>
-        {t('editor.load')}
-      </button>
+      </div>
 
-      {download.uploading && <p className="status">{t('common.sendingLink')}</p>}
-      {download.job && !download.finished && <JobProgress job={download.job} />}
-      {download.error && (
-        <p className="error" role="alert">
-          {download.error}
-        </p>
-      )}
-
-      {source && (
-        <>
-          <p className="youtube__title">{source.title}</p>
-          <RangePicker
-            src={videoUrl(source.id)}
-            value={rangeText}
-            disabled={busy}
-            onChange={setRangeText}
-          />
-
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={clean}
-              disabled={busy}
-              onChange={(event) => setClean(event.target.checked)}
-            />
-            {t('editor.clean')}
-          </label>
-          {clean && (
-            <>
-              <CleanModeSelect value={cleanMode} disabled={busy} onChange={setCleanMode} />
-              <TextReaderSelect
-                readers={readers}
-                value={textReader}
+      <div className="editor__settings">
+        <div className="steps">
+          <Step icon="text" title={t('editor.textStep')} value={textValue} open>
+            <label className="field">
+              <span>{t('editor.textSource')}</span>
+              <select
+                aria-label={t('editor.textSource')}
+                value={textSource}
                 disabled={busy}
-                onChange={setReader}
+                onChange={(event) => setTextSource(event.target.value as TextSource)}
+              >
+                <option value="video">{t('editor.textFromVideo')}</option>
+                <option value="own">{t('editor.ownText')}</option>
+              </select>
+            </label>
+            {ownText ? (
+              <>
+                <label className="field">
+                  <span>{t('voiceover.text')}</span>
+                  <textarea
+                    className="voiceover__text"
+                    rows={6}
+                    value={text}
+                    placeholder={t('voiceover.textPlaceholder')}
+                    disabled={busy}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                </label>
+                <p className="status">{t('editor.ownTextHint')}</p>
+              </>
+            ) : (
+              <TranslationSelect
+                label={t('common.subtitles')}
+                noneLabel={t('common.asInVideo')}
+                value={translateTo}
+                disabled={busy}
+                onChange={chooseSubtitles}
               />
-            </>
-          )}
+            )}
+          </Step>
 
-          <TranslationSelect
-            label={t('common.subtitles')}
-            noneLabel={t('common.asInVideo')}
-            value={translateTo}
-            disabled={busy}
-            onChange={chooseSubtitles}
-          />
-
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={dubbing}
-              disabled={busy || !speaksEnglish(translateTo)}
-              onChange={(event) => setDubbing(event.target.checked)}
-            />
-            {t('editor.dub')}
-          </label>
-          {!speaksEnglish(translateTo) && <p className="status">{t('editor.englishOnly')}</p>}
-
-          {dubbing && (
-            <>
-              <label className="field">
-                <span>{t('common.voice')}</span>
-                <select
-                  aria-label={t('common.voice')}
-                  value={voice}
-                  disabled={busy}
-                  onChange={(event) => setVoice(event.target.value as Voice)}
-                >
-                  {VOICES.map((option) => (
-                    <option key={option} value={option}>
-                      {t(`voices.${option}`)}
-                    </option>
-                  ))}
-                </select>
+          <Step
+            icon="voice"
+            title={t('editor.voiceStep')}
+            value={speaks ? t(`voices.${voice}`) : t('editor.originalSound')}
+          >
+            {!ownText && (
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={dubbing}
+                  disabled={busy || !speaksEnglish(translateTo)}
+                  onChange={(event) => setDubbing(event.target.checked)}
+                />
+                {t('editor.dub')}
               </label>
-              <audio
-                key={voice}
-                className="voiceover__sample"
-                controls
-                preload="none"
-                src={voiceSampleUrl(voice)}
-                aria-label={t('common.voiceSample')}
+            )}
+            {!ownText && !speaksEnglish(translateTo) && (
+              <p className="status">{t('editor.englishOnly')}</p>
+            )}
+            {speaks && (
+              <>
+                <label className="field">
+                  <span>{t('common.voice')}</span>
+                  <select
+                    aria-label={t('common.voice')}
+                    value={voice}
+                    disabled={busy}
+                    onChange={(event) => setVoice(event.target.value as Voice)}
+                  >
+                    {VOICES.map((option) => (
+                      <option key={option} value={option}>
+                        {t(`voices.${option}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <audio
+                  key={voice}
+                  className="voiceover__sample"
+                  controls
+                  preload="none"
+                  src={voiceSampleUrl(voice)}
+                  aria-label={t('common.voiceSample')}
+                />
+              </>
+            )}
+          </Step>
+
+          <Step
+            icon="music"
+            title={t('editor.musicStep')}
+            value={music.track?.file.name ?? t('editor.noMusic')}
+          >
+            <MusicPicker music={music} disabled={busy} pollIntervalMs={pollIntervalMs} />
+          </Step>
+
+          <Step icon="clean" title={t('editor.cleanStep')} value={cleaning}>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={clean}
+                disabled={busy}
+                onChange={(event) => setClean(event.target.checked)}
               />
-            </>
-          )}
+              {t('editor.clean')}
+            </label>
+            {clean && (
+              <>
+                <CleanModeSelect value={cleanMode} disabled={busy} onChange={setCleanMode} />
+                <TextReaderSelect
+                  readers={readers}
+                  value={textReader}
+                  disabled={busy}
+                  onChange={setReader}
+                />
+              </>
+            )}
+          </Step>
+        </div>
 
-          <MusicPicker music={music} disabled={busy} onChange={setMusic} />
-
+        <div className="editor__submit">
+          <LaunchStatus launch={launch} />
           <button
             type="button"
             className="button"
-            disabled={start === undefined || end === undefined || busy}
+            disabled={
+              start === undefined ||
+              end === undefined ||
+              (ownText && !script) ||
+              !music.ready ||
+              busy
+            }
             onClick={submit}
           >
             {t('common.makeVideo')}
           </button>
-        </>
-      )}
-
-      <LaunchStatus launch={launch} />
+        </div>
+      </div>
     </section>
   )
 }

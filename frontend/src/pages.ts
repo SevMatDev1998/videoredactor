@@ -1,12 +1,22 @@
 export type PageId =
-  'transcribe' | 'audio' | 'reel' | 'clip' | 'voiceover' | 'youtube' | 'cleanup' | 'editor'
+  | 'editor'
+  | 'transcribe'
+  | 'audio'
+  | 'reel'
+  | 'clip'
+  | 'voiceover'
+  | 'youtube'
+  | 'cleanup'
+  | 'instagram'
 
 export interface Page {
   id: PageId
   path: string
 }
 
-const PAGE_IDS: PageId[] = [
+const toPage = (id: PageId): Page => ({ id, path: `/${id}` })
+
+const TOOL_IDS: PageId[] = [
   'transcribe',
   'audio',
   'reel',
@@ -14,7 +24,9 @@ const PAGE_IDS: PageId[] = [
   'voiceover',
   'youtube',
   'cleanup',
-  'editor',
 ]
 
-export const PAGES: Page[] = PAGE_IDS.map((id) => ({ id, path: `/${id}` }))
+export const EDITOR = toPage('editor')
+export const INSTAGRAM = toPage('instagram')
+export const TOOLS = TOOL_IDS.map(toPage)
+export const PAGES: Page[] = [EDITOR, ...TOOLS, INSTAGRAM]

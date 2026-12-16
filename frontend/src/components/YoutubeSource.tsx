@@ -8,6 +8,9 @@ interface Props {
   mode: DownloadMode
   disabled: boolean
   onFile: (file: File) => void
+  onBusyChange?: (busy: boolean) => void
+  linkName?: string
+  loadName?: string
   pollIntervalMs?: number
 }
 
@@ -25,7 +28,15 @@ async function fetchFile(job: Job, mode: DownloadMode, failure: string): Promise
   })
 }
 
-export function YoutubeSource({ mode, disabled, onFile, pollIntervalMs = 2000 }: Props) {
+export function YoutubeSource({
+  mode,
+  disabled,
+  onFile,
+  onBusyChange,
+  linkName,
+  loadName,
+  pollIntervalMs = 2000,
+}: Props) {
   const { t } = useTranslation()
   const [url, setUrl] = useState('')
   const [fetching, setFetching] = useState(false)
@@ -34,7 +45,8 @@ export function YoutubeSource({ mode, disabled, onFile, pollIntervalMs = 2000 }:
   const download = useRenderJob(pollIntervalMs)
   const done = download.job?.status === 'done' ? download.job : null
   const link = url.trim()
-  const busy = disabled || download.busy || fetching
+  const loading = download.busy || fetching
+  const busy = disabled || loading
   const error = download.error ?? fetchError
 
   useEffect(() => {
@@ -49,6 +61,8 @@ export function YoutubeSource({ mode, disabled, onFile, pollIntervalMs = 2000 }:
       .finally(() => setFetching(false))
   }, [done, mode, onFile, t])
 
+  useEffect(() => onBusyChange?.(loading), [loading, onBusyChange])
+
   const load = () => {
     if (!link) return
     setFetchError(null)
@@ -62,7 +76,7 @@ export function YoutubeSource({ mode, disabled, onFile, pollIntervalMs = 2000 }:
         <input
           className="youtube__url"
           type="url"
-          aria-label={t('common.videoLink')}
+          aria-label={linkName ?? t('common.videoLink')}
           placeholder={t('common.linkPlaceholder')}
           value={url}
           disabled={busy}
@@ -75,11 +89,15 @@ export function YoutubeSource({ mode, disabled, onFile, pollIntervalMs = 2000 }:
         disabled={!link || busy}
         onClick={load}
       >
-        {t('youtube.load')}
+        {loadName ?? t('youtube.load')}
       </button>
       {download.uploading && <p className="status">{t('common.sendingLink')}</p>}
       {download.job && !download.finished && <JobProgress job={download.job} />}
-      {fetching && <p className="status">{t('common.uploadingVideo')}</p>}
+      {fetching && (
+        <p className="status">
+          {t(mode === 'audio' ? 'common.uploadingFiles' : 'common.uploadingVideo')}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

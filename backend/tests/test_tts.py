@@ -1,4 +1,6 @@
+import sys
 import wave
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -6,9 +8,11 @@ import pytest
 
 from app.config import Settings
 from app.tts import (
+    CHATTERBOX_DONE,
     CHATTERBOX_SCRIPT,
     KokoroEngine,
     LocalSpeaker,
+    Phrase,
     SpeechError,
     chatterbox_command,
     pad_audio,
@@ -73,15 +77,17 @@ def test_run_command_reports_last_error_line(tmp_path: Path) -> None:
 
 
 def test_chatterbox_command(tmp_path: Path) -> None:
-    command = chatterbox_command(settings(tmp_path), "Hi.", Path("ref.wav"), Path("out.wav"))
+    command = chatterbox_command(
+        settings(tmp_path), Path("ref.wav"), [Phrase("Hi.", Path("out.wav"))]
+    )
     assert command == [
         "/opt/tts/chatterbox/python",
         str(CHATTERBOX_SCRIPT),
-        "Hi.",
         "ref.wav",
+        "Hi.",
         "out.wav",
     ]
-    assert CHATTERBOX_SCRIPT.is_file()
+    assert CHATTERBOX_DONE in CHATTERBOX_SCRIPT.read_text()
 
 
 class FakeKokoro:
@@ -97,7 +103,9 @@ class FakeRunner:
     def __init__(self) -> None:
         self.commands: list[list[str]] = []
 
-    def __call__(self, command: list[str]) -> None:
+    def __call__(
+        self, command: list[str], on_line: Callable[[str], None] = lambda _: None, /
+    ) -> None:
         self.commands.append(command)
         tone(Path(command[-1]))
 
@@ -124,7 +132,7 @@ def test_local_speaker_clones_kokoro_reference_for_chatterbox_once(tmp_path: Pat
 
     reference = tmp_path / "voices" / "reference-af_heart.wav"
     assert [name for _, name in kokoro.calls] == ["af_heart"]
-    assert [c[2:4] for c in runner.commands] == [["One.", str(reference)], ["Two.", str(reference)]]
+    assert [c[2:4] for c in runner.commands] == [[str(reference), "One."], [str(reference), "Two."]]
     assert reference.is_file()
     assert duration(tmp_path / "b.wav") == pytest.approx(2.5, abs=0.05)
 
@@ -140,3 +148,40 @@ def test_kokoro_speaks_english(tmp_path: Path) -> None:
     target = tmp_path / "a.wav"
     LocalSpeaker(Settings(_env_file=None)).speak("Hello there, friend.", "kokoro-male", target)  # type: ignore[call-arg]
     assert duration(target) > 2
+
+
+def test_local_speaker_loads_chatterbox_once_for_many_lines(tmp_path: Path) -> None:
+    commands: list[list[str]] = []
+    progress: list[float] = []
+
+    def run(command: list[str], on_line: Callable[[str], None] = lambda _: None, /) -> None:
+        commands.append(command)
+        for target in command[4::2]:
+            tone(Path(target))
+            on_line("some library noise")
+            on_line(CHATTERBOX_DONE)
+
+    speaker = LocalSpeaker(settings(tmp_path), FakeKokoro(), run)
+    lines = [Phrase("One.", tmp_path / "a.wav"), Phrase("Two.", tmp_path / "b.wav")]
+
+    speaker.speak_all(lines, "chatterbox-female", progress.append)
+
+    [command] = commands
+    assert command[3::2] == ["One.", "Two."]
+    assert progress == [0.5, 1.0]
+    assert duration(tmp_path / "b.wav") == pytest.approx(2.5, abs=0.05)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.wav", "b.wav", "voices"]
+
+
+def test_local_speaker_reports_progress_for_kokoro(tmp_path: Path) -> None:
+    progress: list[float] = []
+    speaker = LocalSpeaker(settings(tmp_path), FakeKokoro(), FakeRunner())
+    lines = [Phrase("One.", tmp_path / "a.wav"), Phrase("Two.", tmp_path / "b.wav")]
+    speaker.speak_all(lines, "kokoro-male", progress.append)
+    assert progress == [0.5, 1.0]
+
+
+def test_run_command_passes_output_lines() -> None:
+    seen: list[str] = []
+    run_command([sys.executable, "-c", "print('one'); print('two')"], seen.append)
+    assert seen == ["one", "two"]

@@ -672,6 +672,62 @@ def test_worker_edits_without_voice_keeps_original_sound(
     assert speaker.calls == []
 
 
+@requires_libass
+def test_worker_reads_own_text_instead_of_the_speech(make_media: MakeMedia, tmp_path: Path) -> None:
+    speaker = FakeSpeaker()
+    job = run_edit(
+        make_media,
+        tmp_path,
+        FakeTranscriber([Segment(start=0.2, end=1.2, text="Привет")], detected="ru"),
+        speaker,
+        text="Stay positive. Keep going.",
+        voice="kokoro-male",
+    )
+    assert job.status == "done", job.error
+    assert speaker.calls == [("Stay positive.", "kokoro-male"), ("Keep going.", "kokoro-male")]
+    assert job.text == "Stay positive.\nKeep going."
+    assert job.detected_language == "en"
+    assert [p.name for p in tmp_path.iterdir()] == [f"{job.id}.mp4"]
+
+
+@requires_libass
+def test_own_text_moves_the_progress_while_the_voice_reads(
+    make_media: MakeMedia, tmp_path: Path
+) -> None:
+    seen: list[float] = []
+
+    class Watching(dict[str, Job]):
+        def __setitem__(self, key: str, value: Job) -> None:
+            seen.append(value.progress)
+            super().__setitem__(key, value)
+
+    media = make_media("long.mp4", seconds=4)
+    store = JobStore(Watching())
+    job = store.create(
+        "auto", kind="edit", clip_start=0, clip_end=3, text="One. Two.", voice="kokoro-male"
+    )
+    runner = JobRunner(
+        store, FakeTranscriber([]), tmp_path, render_ffmpeg=RENDER_FFMPEG, speaker=FakeSpeaker()
+    )
+    runner.run(job.id, media, None, None)
+    assert seen == sorted(seen)
+    assert [step for step in seen if 0 < step <= 0.4] == [0.2, 0.4]
+
+
+def test_worker_fails_when_own_text_is_too_long(make_media: MakeMedia, tmp_path: Path) -> None:
+    job = run_edit(
+        make_media,
+        tmp_path,
+        FakeTranscriber([]),
+        FakeSpeaker(),
+        text="One. Two. Three. Four. Five.",
+        voice="kokoro-male",
+    )
+    assert job.status == "failed"
+    assert job.error is not None and "Текст слишком длинный" in job.error
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_worker_refuses_a_non_english_voice(make_media: MakeMedia, tmp_path: Path) -> None:
     job = run_edit(
         make_media,

@@ -1,5 +1,6 @@
 import type { components, operations } from './schema'
 import i18n from '../i18n'
+import type { TimeRange } from '../format'
 
 export type Job = components['schemas']['Job']
 export type Language = Job['language']
@@ -112,7 +113,7 @@ export function createClip(
 
 export type Voice = NonNullable<Job['voice']>
 
-export interface MusicChoice {
+export interface MusicChoice extends TimeRange {
   file: File
   volume: number
 }
@@ -121,6 +122,8 @@ function appendMusic(body: FormData, music: MusicChoice | null) {
   if (!music) return
   body.append('music', music.file)
   body.append('music_volume', String(music.volume))
+  if (music.start !== undefined) body.append('music_start', String(music.start))
+  if (music.end !== undefined) body.append('music_end', String(music.end))
 }
 
 export function createVoiceover(
@@ -181,7 +184,7 @@ export function createCleanup(source: Job, regions: Region[], mode: CleanMode): 
 }
 
 export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
-  Partial<Pick<Job, 'text_reader'>>
+  Partial<Pick<Job, 'text_reader' | 'text'>>
 
 export function createEdit(
   source: Job,
@@ -199,6 +202,47 @@ export function createEdit(
   if (options.clean && options.text_reader) body.append('reader', options.text_reader)
   if (options.translate_to) body.append('translate_to', options.translate_to)
   if (options.voice) body.append('voice', options.voice)
+  if (options.text) body.append('text', options.text)
   appendMusic(body, music)
   return requestJob('/api/edits', { method: 'POST', body })
+}
+
+export async function getCurrentEdit(): Promise<Job | null> {
+  return (await (await request('/api/editor')).json()) as Job | null
+}
+
+export async function startNewReel(): Promise<void> {
+  await request('/api/editor/new', { method: 'POST' })
+}
+
+export async function getMusic(job: Job): Promise<File | null> {
+  if (!job.music_name) return null
+  const response = await request(`/api/jobs/${encodeURIComponent(job.id)}/music`)
+  return new File([await response.arrayBuffer()], job.music_name, {
+    type: response.headers.get('Content-Type') ?? 'audio/mpeg',
+  })
+}
+
+export type InstagramAccount = components['schemas']['InstagramAccount']
+export type PublishTarget = NonNullable<Job['publish_target']>
+
+export async function getInstagramAccount(): Promise<InstagramAccount | null> {
+  return (await (await request('/api/instagram')).json()) as InstagramAccount | null
+}
+
+export type InstagramPost = components['schemas']['InstagramPost']
+
+export async function getInstagramPosts(): Promise<InstagramPost[]> {
+  return (await (await request('/api/instagram/posts')).json()) as InstagramPost[]
+}
+
+export function publishVideo(
+  source: Job,
+  target: PublishTarget,
+  caption: string | null,
+): Promise<Job> {
+  const body = new FormData()
+  body.append('target', target)
+  if (caption) body.append('caption', caption)
+  return requestJob(`/api/jobs/${encodeURIComponent(source.id)}/publish`, { method: 'POST', body })
 }

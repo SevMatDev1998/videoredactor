@@ -300,13 +300,27 @@ test('opens a downloaded YouTube video on the clip page', async () => {
   expect(screen.getByLabelText('Исходное видео')).toHaveAttribute('src', '/api/jobs/yt1/video')
 })
 
-test('redirects the root address to the recognition page', () => {
+test('redirects the root address to the editor', () => {
   renderApp('/')
-  expect(screen.getByRole('heading', { level: 2, name: 'Распознавание речи' })).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Распознавание' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  expect(screen.getByRole('heading', { level: 2, name: 'Видеоредактор' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Создать' })).toHaveAttribute('aria-current')
+  expect(screen.queryByRole('navigation', { name: 'Инструменты' })).not.toBeInTheDocument()
+})
+
+test('moves between the sections and their tools', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(null))
+  renderApp('/editor')
+  await user.click(screen.getByRole('link', { name: 'Инструменты' }))
+  expect(screen.getByRole('link', { name: 'Инструменты' })).toHaveAttribute('aria-current')
+
+  const tools = within(screen.getByRole('navigation', { name: 'Инструменты' }))
+  await user.click(tools.getByRole('link', { name: 'Чистка' }))
+  expect(screen.getByRole('heading', { level: 2, name: 'Чистка видео' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Инструменты' })).toHaveAttribute('aria-current')
+
+  await user.click(screen.getByRole('link', { name: 'Instagram' }))
+  expect(await screen.findByText(/Instagram не подключен/)).toBeVisible()
 })
 
 test.each([
@@ -317,14 +331,17 @@ test.each([
   ['/voiceover', 'Озвучка цитаты', 'Голос читает твой английский текст'],
   ['/youtube', 'Скачать видео', 'Скачивает видео или звук с YouTube или Instagram'],
   ['/cleanup', 'Чистка видео', 'Сам находит в видео надписи и лого'],
+  ['/instagram', 'Instagram', 'Показывает подключенный аккаунт'],
   ['/editor', 'Видеоредактор', 'Делает готовый ролик для Reels из видео с YouTube или Instagram'],
-])('page %s explains what it does and how to use it', (path, title, summary) => {
+])('page %s explains what it does and how to use it', async (path, title, summary) => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(null))
   renderApp(path)
   const heading = screen.getByRole('heading', { level: 2, name: title })
   expect(heading).toBeVisible()
   const intro = heading.closest('header') as HTMLElement
+  await user.click(within(intro).getByText('Как пользоваться'))
   expect(within(intro).getByText(new RegExp(summary))).toBeVisible()
-  expect(within(intro).getByRole('heading', { name: 'Как пользоваться' })).toBeVisible()
   expect(within(intro).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3)
   expect(document.title).toBe(`${title} | Videotranslator`)
 })
@@ -387,7 +404,7 @@ test('switches the whole interface to English and remembers it', async () => {
   await user.selectOptions(screen.getByLabelText('Язык интерфейса'), 'en')
 
   expect(screen.getByRole('heading', { level: 2, name: 'Video editor' })).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Transcription' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Tools' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Load video' })).toBeInTheDocument()
   expect(localStorage.getItem('vt-language')).toBe('en')
@@ -413,8 +430,10 @@ test.each([
   '/youtube',
   '/cleanup',
   '/editor',
+  '/instagram',
 ])('leaves no Russian on %s in English', async (path) => {
   const user = userEvent.setup()
+  stubFetch(jsonResponse(null))
   renderApp(path)
   await user.selectOptions(screen.getByLabelText('Язык интерфейса'), 'en')
 

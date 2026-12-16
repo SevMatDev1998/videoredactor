@@ -6,12 +6,13 @@ interface Props {
   src: string | null
   value: RangeText
   disabled: boolean
+  audio?: boolean
   onChange: (value: RangeText) => void
 }
 
-export function RangePicker({ src, value, disabled, onChange }: Props) {
+export function RangePicker({ src, value, disabled, audio = false, onChange }: Props) {
   const { t } = useTranslation()
-  const player = useRef<HTMLVideoElement>(null)
+  const player = useRef<HTMLMediaElement>(null)
   const { range, problem } = readRange(value)
 
   const takeWhole = () => {
@@ -27,9 +28,22 @@ export function RangePicker({ src, value, disabled, onChange }: Props) {
 
   return (
     <>
-      {src && (
+      {src && audio && (
+        <audio
+          ref={(element) => {
+            player.current = element
+          }}
+          className="voiceover__sample"
+          controls
+          src={src}
+          aria-label={t('music.player')}
+        />
+      )}
+      {src && !audio && (
         <video
-          ref={player}
+          ref={(element) => {
+            player.current = element
+          }}
           className="clip__player"
           controls
           src={src}
@@ -80,14 +94,16 @@ export function RangePicker({ src, value, disabled, onChange }: Props) {
           disabled={!src || disabled}
           onClick={takeWhole}
         >
-          {t('range.whole')}
+          {audio ? t('music.whole') : t('range.whole')}
         </button>
       </div>
 
       {problem && <p className="error">{problem}</p>}
       {range?.start !== undefined && range.end !== undefined && (
         <p className="status">
-          {t('range.length', { seconds: Math.round((range.end - range.start) * 10) / 10 })}
+          {t(audio ? 'music.length' : 'range.length', {
+            seconds: Math.round((range.end - range.start) * 10) / 10,
+          })}
         </p>
       )}
     </>

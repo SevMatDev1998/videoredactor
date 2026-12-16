@@ -360,6 +360,75 @@
         }
       }
     },
+    "/api/editor": {
+      "get": {
+        "summary": "Current Edit",
+        "operationId": "current_edit_api_editor_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Job"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Edit Api Editor Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/editor/new": {
+      "post": {
+        "summary": "Start New Reel",
+        "operationId": "start_new_reel_api_editor_new_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}/music": {
+      "get": {
+        "summary": "Download Music",
+        "operationId": "download_music_api_jobs__job_id__music_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/voiceovers": {
       "post": {
         "summary": "Create Voiceover",
@@ -493,6 +562,103 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instagram": {
+      "get": {
+        "summary": "Instagram Account",
+        "operationId": "instagram_account_api_instagram_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InstagramAccount"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Instagram Account Api Instagram Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instagram/posts": {
+      "get": {
+        "summary": "Instagram Posts",
+        "operationId": "instagram_posts_api_instagram_posts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InstagramPost"
+                  },
+                  "type": "array",
+                  "title": "Response Instagram Posts Api Instagram Posts Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}/publish": {
+      "post": {
+        "summary": "Publish",
+        "operationId": "publish_api_jobs__job_id__publish_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_publish_api_jobs__job_id__publish_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -718,6 +884,22 @@
             "minimum": 0.0,
             "title": "Music Volume",
             "default": 0.15
+          },
+          "music_start": {
+            "type": "number",
+            "title": "Music Start",
+            "default": 0
+          },
+          "music_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music End"
           }
         },
         "type": "object",
@@ -811,6 +993,11 @@
             ],
             "title": "Voice"
           },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
           "reader": {
             "anyOf": [
               {
@@ -845,6 +1032,22 @@
             "minimum": 0.0,
             "title": "Music Volume",
             "default": 0.15
+          },
+          "music_start": {
+            "type": "number",
+            "title": "Music Start",
+            "default": 0
+          },
+          "music_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music End"
           }
         },
         "type": "object",
@@ -993,6 +1196,22 @@
             "minimum": 0.0,
             "title": "Music Volume",
             "default": 0.15
+          },
+          "music_start": {
+            "type": "number",
+            "title": "Music Start",
+            "default": 0
+          },
+          "music_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music End"
           }
         },
         "type": "object",
@@ -1017,6 +1236,29 @@
         },
         "type": "object",
         "title": "Body_log_in_api_login_post"
+      },
+      "Body_publish_api_jobs__job_id__publish_post": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "reels",
+              "stories"
+            ],
+            "title": "Target"
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2200,
+            "title": "Caption",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "title": "Body_publish_api_jobs__job_id__publish_post"
       },
       "Body_scan_for_cleanup_api_cleanups_scan_post": {
         "properties": {
@@ -1071,6 +1313,63 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "InstagramAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username"
+        ],
+        "title": "InstagramAccount"
+      },
+      "InstagramPost": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "permalink",
+          "timestamp"
+        ],
+        "title": "InstagramPost"
+      },
       "Job": {
         "properties": {
           "id": {
@@ -1087,7 +1386,8 @@
               "download",
               "scan",
               "cleanup",
-              "edit"
+              "edit",
+              "publish"
             ],
             "title": "Kind",
             "default": "transcript"
@@ -1287,6 +1587,81 @@
             ],
             "title": "Text Reader",
             "default": "vision"
+          },
+          "publish_target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reels",
+                  "stories"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Target"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Url"
+          },
+          "source_job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Job"
+          },
+          "script": {
+            "type": "string",
+            "title": "Script",
+            "default": ""
+          },
+          "music_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Name"
+          },
+          "music_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Start"
+          },
+          "music_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music End"
           }
         },
         "type": "object",

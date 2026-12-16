@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     password: SecretStr = SecretStr("")
     session_key: SecretStr = SecretStr("")
     clear_work_dir: bool = True
+    instagram_token: SecretStr = SecretStr("")
 
     @property
     def max_upload_bytes(self) -> int:

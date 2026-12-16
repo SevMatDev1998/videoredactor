@@ -48,3 +48,15 @@ test('says when the result is gone', async () => {
   )
   expect(screen.getByRole('button', { name: 'Сделать еще' })).toBeInTheDocument()
 })
+
+test('offers to change the reel or start a new one', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(makeJob({ kind: 'edit', status: 'done', progress: 1 })))
+  const onBack = vi.fn()
+  render(<JobResult jobId="job1" pollIntervalMs={5} onBack={onBack} onNew={vi.fn()} />)
+
+  await user.click(await screen.findByRole('button', { name: 'Изменить' }))
+  expect(onBack).toHaveBeenCalledOnce()
+  expect(screen.getByRole('button', { name: 'Новый ролик' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Сделать еще' })).not.toBeInTheDocument()
+})

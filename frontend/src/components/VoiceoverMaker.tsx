@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { createVoiceover, voiceSampleUrl, type MusicChoice, type Voice } from '../api/client'
+import { createVoiceover, voiceSampleUrl, type Voice } from '../api/client'
 import { useLaunch } from '../hooks/useLaunch'
+import { useMusic } from '../hooks/useMusic'
 import { VOICES } from '../voices'
 import { MusicPicker } from './MusicPicker'
 import { LaunchStatus } from './LaunchStatus'
@@ -11,12 +12,13 @@ export function VoiceoverMaker() {
   const [image, setImage] = useState<File | null>(null)
   const [text, setText] = useState('')
   const [voice, setVoice] = useState<Voice>('kokoro-female')
-  const [music, setMusic] = useState<MusicChoice | null>(null)
+  const music = useMusic()
   const launch = useLaunch()
   const script = text.trim()
 
   const submit = () => {
-    if (image && script) void launch.launch(() => createVoiceover(image, script, voice, music))
+    if (image && script)
+      void launch.launch(() => createVoiceover(image, script, voice, music.choice))
   }
 
   return (
@@ -71,12 +73,12 @@ export function VoiceoverMaker() {
         aria-label={t('common.voiceSample')}
       />
 
-      <MusicPicker music={music} disabled={launch.uploading} onChange={setMusic} />
+      <MusicPicker music={music} disabled={launch.uploading} />
 
       <button
         type="button"
         className="button"
-        disabled={!image || !script || launch.uploading}
+        disabled={!image || !script || !music.ready || launch.uploading}
         onClick={submit}
       >
         {t('common.makeVideo')}

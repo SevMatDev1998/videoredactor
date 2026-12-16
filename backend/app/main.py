@@ -16,8 +16,12 @@ from app.auth import LOGIN_REQUIRED_MESSAGE, SESSION_COOKIE, is_allowed
 from app.cleanup import RapidTextDetector, TextDetector, VisionTextDetector
 from app.config import Settings, get_settings
 from app.diarization import Diarizer, PyannoteDiarizer
+from app.editor import EditorProject
 from app.inpaint import Inpainter, LamaInpainter
-from app.jobs import JobQueue, JobRunner, JobStore, JobWorker
+from app.instagram import InstagramClient
+from app.jobs import SHUTDOWN_MESSAGE, JobQueue, JobRunner, JobStore, JobWorker
+from app.publishing import Publisher, PublishQueue
+from app.remote import WAITING, FileTable, JsonTable
 from app.schemas import TextReader
 from app.transcription import Transcriber, WhisperTranscriber
 from app.translation import OllamaTranslator, Translator
@@ -27,6 +31,8 @@ from app.youtube import Downloader, YtDlpDownloader
 
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 TRANSLATION_TIMEOUT_SECONDS = 300
+INSTAGRAM_TIMEOUT_SECONDS = 60
+JOBS_DIR = "jobs"
 
 
 class SinglePageApp(StaticFiles):
@@ -55,6 +61,21 @@ def default_text_detectors(settings: Settings) -> dict[TextReader, TextDetector]
         "rapid": RapidTextDetector,
     }
     return {reader: makers[reader]() for reader in settings.text_readers}
+
+
+def default_publisher(settings: Settings) -> Publisher | None:
+    token = settings.instagram_token.get_secret_value().strip()
+    if not token:
+        return None
+    return InstagramClient(token, httpx.Client(timeout=INSTAGRAM_TIMEOUT_SECONDS))
+
+
+def fail_interrupted(store: JobStore, project: EditorProject) -> None:
+    state = project.read()
+    for job_id in state.edits if state else []:
+        job = store.get(job_id)
+        if job and job.status in WAITING:
+            store.update(job_id, status="failed", error=SHUTDOWN_MESSAGE)
 
 
 def build_runner(
@@ -93,9 +114,13 @@ def create_app(
     inpainter: Inpainter | None = None,
     store: JobStore | None = None,
     queue: JobQueue | None = None,
+    publisher: Publisher | None = None,
+    project: EditorProject | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    store = store or JobStore()
+    jobs_dir = settings.work_dir / JOBS_DIR
+    project = project or EditorProject(settings.work_dir)
+    store = store or JobStore(JsonTable(FileTable(jobs_dir)))
     speaker = speaker or LocalSpeaker(settings)
     worker: JobWorker | None = None
     if queue is None:
@@ -116,13 +141,18 @@ def create_app(
         queue = worker
     else:
         can_diarize = bool(settings.hf_token)
+    publisher = publisher or default_publisher(settings)
+    publishing = PublishQueue(store, publisher) if publisher else None
     max_request_bytes = settings.max_upload_bytes + MULTIPART_OVERHEAD_BYTES
     session_key = settings.session_key.get_secret_value() or secrets.token_hex(32)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if settings.clear_work_dir:
-            clear_dir(settings.work_dir)
+            clear_dir(settings.work_dir, lambda path: path == jobs_dir or project.owns(path))
+            if jobs_dir.is_dir():
+                clear_dir(jobs_dir, project.owns)
+            fail_interrupted(store, project)
         else:
             settings.work_dir.mkdir(parents=True, exist_ok=True)
         if worker:
@@ -160,7 +190,9 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
-    app.include_router(build_router(settings, store, queue, can_diarize, speaker, session_key))
+    app.include_router(
+        build_router(settings, store, queue, can_diarize, speaker, project, session_key, publishing)
+    )
     if settings.frontend_dist and settings.frontend_dist.is_dir():
         app.mount("/", SinglePageApp(directory=settings.frontend_dist, html=True), name="frontend")
     return app

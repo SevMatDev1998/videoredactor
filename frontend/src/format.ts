@@ -25,6 +25,11 @@ export function formatClock(seconds: number): string {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`
 }
 
+export function exactClock(seconds: number): string {
+  const clock = formatClock(seconds)
+  return parseTime(clock) === seconds ? clock : String(seconds)
+}
+
 export interface TimeRange {
   start?: number
   end?: number
@@ -36,6 +41,13 @@ export interface RangeText {
 }
 
 export const EMPTY_RANGE: RangeText = { start: '', end: '' }
+
+export function toRangeText(start?: number | null, end?: number | null): RangeText {
+  return {
+    start: start ? exactClock(start) : '',
+    end: typeof end === 'number' ? exactClock(end) : '',
+  }
+}
 
 function readTime(text: string): number | undefined | null {
   return text.trim() ? parseTime(text) : undefined

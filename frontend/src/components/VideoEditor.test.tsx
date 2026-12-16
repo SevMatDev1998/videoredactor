@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { findOpenedJob, renderPage } from '../test/router'
 import { TEXT_READERS, jsonResponse, makeJob, stubFetch } from '../test/fakes'
 import { VideoEditor } from './VideoEditor'
@@ -18,6 +18,14 @@ const downloaded = makeJob({
 const edit = (overrides: Parameters<typeof makeJob>[0] = {}) =>
   makeJob({ id: 'edit1', kind: 'edit', ...overrides })
 
+function readForm(form: FormData) {
+  const fields: Record<string, FormDataEntryValue> = {}
+  form.forEach((value, name) => {
+    fields[name] = value
+  })
+  return fields
+}
+
 async function loadVideo(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Ссылка на видео'), URL_TEXT)
   await user.click(screen.getByRole('button', { name: 'Загрузить видео' }))
@@ -30,7 +38,7 @@ test('downloads, cleans, dubs and renders the chosen piece', async () => {
     jsonResponse({ ...downloaded, status: 'queued' }, 202),
     jsonResponse(downloaded),
   )
-  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} />, '/editor')
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
 
   const player = (await loadVideo(user)) as HTMLVideoElement
   expect(player).toHaveAttribute('src', '/api/jobs/yt1/video')
@@ -72,7 +80,7 @@ test('downloads, cleans, dubs and renders the chosen piece', async () => {
 test('keeps the original sound and no cleaning by default', async () => {
   const user = userEvent.setup()
   stubFetch(jsonResponse(downloaded, 202))
-  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} />, '/editor')
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
   await loadVideo(user)
   await user.type(screen.getByLabelText('Начало'), '2')
   await user.type(screen.getByLabelText('Конец'), '8')
@@ -92,7 +100,7 @@ test('keeps the original sound and no cleaning by default', async () => {
 test('turns the new voice off for non-English subtitles', async () => {
   const user = userEvent.setup()
   stubFetch(jsonResponse(downloaded, 202))
-  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} />, '/editor')
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
   await loadVideo(user)
 
   await user.click(screen.getByLabelText('Заменить голос'))
@@ -104,7 +112,116 @@ test('turns the new voice off for non-English subtitles', async () => {
 })
 
 test('needs a downloaded video before making anything', () => {
-  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} />, '/editor')
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
   expect(screen.getByRole('button', { name: 'Загрузить видео' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Сделать видео' })).not.toBeInTheDocument()
+})
+
+test('reads own text instead of the speech from the video', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(downloaded, 202))
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  await loadVideo(user)
+  await user.type(screen.getByLabelText('Начало'), '2')
+  await user.type(screen.getByLabelText('Конец'), '8')
+  await user.selectOptions(screen.getByLabelText('Субтитры'), 'ru')
+
+  expect(screen.getByLabelText('Откуда взять текст')).toHaveValue('video')
+  await user.selectOptions(screen.getByLabelText('Откуда взять текст'), 'own')
+
+  expect(screen.queryByLabelText('Субтитры')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Заменить голос')).not.toBeInTheDocument()
+  const submit = screen.getByRole('button', { name: 'Сделать видео' })
+  expect(submit).toBeDisabled()
+  await user.type(screen.getByLabelText('Текст'), ' Stay positive. ')
+  await user.selectOptions(screen.getByLabelText('Голос'), 'kokoro-male')
+
+  const editFetch = stubFetch(jsonResponse(edit(), 202))
+  await user.click(submit)
+
+  const body = editFetch.mock.calls[0]?.[1]?.body as FormData
+  expect(body.get('text')).toBe('Stay positive.')
+  expect(body.get('voice')).toBe('kokoro-male')
+  expect(body.has('translate_to')).toBe(false)
+})
+
+test('does not send own text after switching back to the video speech', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(downloaded, 202))
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  await loadVideo(user)
+  await user.type(screen.getByLabelText('Начало'), '2')
+  await user.type(screen.getByLabelText('Конец'), '8')
+  await user.selectOptions(screen.getByLabelText('Откуда взять текст'), 'own')
+  await user.type(screen.getByLabelText('Текст'), 'Stay positive.')
+  await user.selectOptions(screen.getByLabelText('Откуда взять текст'), 'video')
+
+  const editFetch = stubFetch(jsonResponse(edit(), 202))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  const body = editFetch.mock.calls[0]?.[1]?.body as FormData
+  expect(body.has('text')).toBe(false)
+  expect(body.has('voice')).toBe(false)
+})
+
+test('opens the saved reel with all its settings', async () => {
+  const user = userEvent.setup()
+  const saved = edit({
+    status: 'done',
+    source_job: 'yt1',
+    clip_start: 0,
+    clip_end: 130.25,
+    clean: true,
+    clean_mode: 'best',
+    text_reader: 'rapid',
+    script: 'Stay positive.',
+    text: 'Stay positive.',
+    voice: 'chatterbox-male',
+    music_name: 'calm.m4a',
+    music_volume: 0.3,
+    music_start: 65,
+    music_end: 107.5,
+  })
+  const answers: Record<string, Response> = {
+    '/api/editor': jsonResponse(saved),
+    '/api/jobs/yt1': jsonResponse(downloaded),
+    '/api/jobs/edit1/music': new Response('music', { headers: { 'Content-Type': 'audio/mp4' } }),
+    '/api/edits': jsonResponse(edit({ id: 'edit2' }), 202),
+  }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    void init
+    const answer = answers[url]
+    if (!answer) throw new Error(url)
+    return answer.clone()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+
+  expect(await screen.findByText('Me at the zoo')).toBeInTheDocument()
+  expect(await screen.findByText('calm.m4a', { selector: '.youtube__title' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Загрузить видео' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Последний результат' })).toHaveAttribute(
+    'href',
+    '/editor/edit1',
+  )
+  await user.selectOptions(screen.getByLabelText('Голос'), 'kokoro-male')
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const sent = fetchMock.mock.calls.find(([url]) => url === '/api/edits')?.[1]?.body as FormData
+  const { music, ...fields } = readForm(sent)
+  expect((music as File).name).toBe('calm.m4a')
+  expect(fields).toEqual({
+    source_job: 'yt1',
+    start: '0',
+    end: '130.25',
+    clean: 'true',
+    clean_mode: 'best',
+    reader: 'rapid',
+    text: 'Stay positive.',
+    voice: 'kokoro-male',
+    music_volume: '0.3',
+    music_start: '65',
+    music_end: '107.5',
+  })
 })

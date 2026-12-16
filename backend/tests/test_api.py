@@ -6,9 +6,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from app.cleanup import probe_duration
 from app.config import Settings
 from app.diarization import SpeakerTurn
 from app.jobs import ENGLISH_ONLY_MESSAGE, JobStore
@@ -19,6 +21,7 @@ from tests.conftest import (
     RENDER_FFMPEG,
     FakeDiarizer,
     FakeDownloader,
+    FakePublisher,
     FakeSpeaker,
     FakeTextDetector,
     FakeTranscriber,
@@ -40,6 +43,8 @@ def make_client(
     downloader: FakeDownloader | None = None,
     text_detector: FakeTextDetector | None = None,
     inpainter: GrayInpainter | None = None,
+    store: JobStore | None = None,
+    publisher: FakePublisher | None = None,
     **overrides: Any,
 ) -> TestClient:
     settings = Settings(_env_file=None, work_dir=tmp_path / "work", **overrides)  # type: ignore[call-arg]
@@ -52,6 +57,8 @@ def make_client(
         downloader or FakeDownloader(),
         {"vision": text_detector or FakeTextDetector(), "rapid": FakeTextDetector("Rapid")},
         inpainter or GrayInpainter(),
+        store=store,
+        publisher=publisher,
     )
     return TestClient(app)
 
@@ -528,7 +535,7 @@ def test_create_voiceover_with_music(tmp_path: Path, image: Path) -> None:
         job = wait_for_status(client, created["id"], {"done", "failed"})
     assert created["music_volume"] == 0.3
     assert job["status"] == "done"
-    assert [p.name for p in (tmp_path / "work").iterdir()] == [f"{job['id']}.mp4"]
+    assert [p.name for p in (tmp_path / "work").glob("*.*")] == [f"{job['id']}.mp4"]
 
 
 @requires_libass
@@ -546,6 +553,99 @@ def test_create_clip_with_music(
     job = wait_for_status(reel_client, created["id"], {"done", "failed"})
     assert created["music_volume"] == 0.15
     assert job["status"] == "done"
+
+
+def two_tone_music(path: Path) -> bytes:
+    silence = "anullsrc=r=44100:cl=mono:d=4"
+    tone = "sine=frequency=440:duration=4"
+    subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", silence),
+            *("-f", "lavfi", "-i", tone),
+            *("-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1", str(path)),
+        ],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def submitted_music(
+    folder: Path, image: Path, name: str, **data: str
+) -> tuple[Any, list[Path | None]]:
+    folder.mkdir(exist_ok=True)
+    received: list[Path | None] = []
+
+    class Queue:
+        def submit(
+            self,
+            job_id: str,
+            media: Path | None = None,
+            image: Path | None = None,
+            music: Path | None = None,
+        ) -> None:
+            received.append(music)
+
+        def output_path(self, job: Job) -> Path:
+            return folder / job.id
+
+    settings = Settings(_env_file=None, work_dir=folder / "work")  # type: ignore[call-arg]
+    app = create_app(settings, speaker=FakeSpeaker(), queue=Queue())
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/voiceovers",
+            files={
+                "image": ("q.png", image.read_bytes()),
+                "music": (name, two_tone_music(folder / name)),
+            },
+            data={"text": "Hi", **data},
+        )
+    return response, received
+
+
+def loudness(path: Path) -> float:
+    samples = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return float(np.abs(np.frombuffer(samples, dtype=np.float32)).mean())
+
+
+def test_uses_only_the_chosen_piece_of_the_music(tmp_path: Path, image: Path) -> None:
+    quiet, [silence] = submitted_music(
+        tmp_path / "quiet", image, "track.m4a", music_start="1", music_end="3"
+    )
+    loud, [tone] = submitted_music(
+        tmp_path / "loud", image, "track.m4a", music_start="5", music_end="7"
+    )
+    assert (quiet.status_code, loud.status_code) == (202, 202)
+    assert silence and tone
+    assert loudness(silence) < 0.001 < 0.05 < loudness(tone)
+    assert probe_duration(tone) == pytest.approx(2, abs=0.1)
+
+
+def test_music_without_an_end_plays_to_the_end_of_the_track(tmp_path: Path, image: Path) -> None:
+    _, [music] = submitted_music(tmp_path, image, "track.m4a", music_start="6")
+    assert music
+    assert probe_duration(music) == pytest.approx(2, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    "piece",
+    [
+        {"music_start": "5", "music_end": "3"},
+        {"music_start": "-1"},
+        {"music_start": "60"},
+        {"music_start": "nan"},
+    ],
+)
+def test_rejects_a_wrong_piece_of_the_music(
+    tmp_path: Path, image: Path, piece: dict[str, str]
+) -> None:
+    response, received = submitted_music(tmp_path, image, "track.m4a", **piece)
+    assert response.status_code == 422
+    assert received == []
+    assert list((tmp_path / "work").iterdir()) == []
 
 
 def test_create_voiceover_without_music_has_no_volume(tmp_path: Path, image: Path) -> None:
@@ -836,6 +936,37 @@ def test_edit_refuses_a_disabled_text_reader(tmp_path: Path) -> None:
         response = post_edit(client, "missing", clean="true", reader="vision")
     assert response.status_code == 422
     assert response.json()["detail"] == "Этот способ поиска текста выключен на сервере"
+
+
+@requires_libass
+def test_edit_with_own_text(tmp_path: Path, make_media: MakeMedia) -> None:
+    speaker = FakeSpeaker()
+    with make_client(
+        tmp_path,
+        FakeTranscriber([]),
+        downloader=FakeDownloader(make_media("long.mp4", seconds=3)),
+        speaker=speaker,
+        ffmpeg_render=RENDER_FFMPEG,
+    ) as client:
+        source = finish_download(client)
+        response = post_edit(client, source["id"], text="  Stay positive. ", translate_to="ru")
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert response.status_code == 202
+    assert response.json()["text"] == "Stay positive."
+    assert response.json()["translate_to"] is None
+    assert job["status"] == "done", job["error"]
+    assert speaker.calls == [("Stay positive.", "kokoro-female")]
+
+
+@pytest.mark.parametrize("text", ["Привет, это я", "Բարեւ", "..."])
+def test_edit_rejects_text_the_voice_cannot_read(
+    tmp_path: Path, make_media: MakeMedia, text: str
+) -> None:
+    downloader = FakeDownloader(make_media("long.mp4", seconds=3))
+    with download_client(tmp_path, downloader) as client:
+        response = post_edit(client, finish_download(client)["id"], text=text)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Голоса читают только английский текст"
 
 
 def test_edit_needs_a_downloaded_video(tmp_path: Path) -> None:

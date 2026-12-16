@@ -12,7 +12,9 @@ import {
 import { ClipMaker } from './components/ClipMaker'
 import { VoiceoverMaker } from './components/VoiceoverMaker'
 import { JobResult } from './components/JobResult'
+import { InstagramPage } from './components/InstagramPage'
 import { LoginPage } from './components/LoginPage'
+import { SideMenu } from './components/SideMenu'
 import { UiLanguageSwitch } from './components/UiLanguageSwitch'
 import { LaunchStatus } from './components/LaunchStatus'
 import { PageIntro } from './components/PageIntro'
@@ -23,7 +25,7 @@ import { VideoEditor } from './components/VideoEditor'
 import { VideoToAudio } from './components/VideoToAudio'
 import { YoutubeDownloader } from './components/YoutubeDownloader'
 import { useLaunch } from './hooks/useLaunch'
-import { PAGES, type PageId } from './pages'
+import { EDITOR, INSTAGRAM, PAGES, TOOLS, type PageId } from './pages'
 import './App.css'
 import { useTranslation } from 'react-i18next'
 
@@ -42,6 +44,7 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     translate_to: null,
   })
   const [formKey, setFormKey] = useState(0)
+  const [editorKey, setEditorKey] = useState(0)
   const [downloaded, setDownloaded] = useState<Job | null>(null)
   const [loggedIn, setLoggedIn] = useState(() => localStorage.getItem(LOGIN_KEY) === '1')
   const [readers, setReaders] = useState<TextReader[]>([])
@@ -61,6 +64,11 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     void navigate('/transcribe')
   }
 
+  const startNewReel = () => {
+    setEditorKey((key) => key + 1)
+    void navigate(EDITOR.path)
+  }
+
   const makeClip = (source: Job) => {
     setDownloaded(source)
     void navigate('/clip')
@@ -76,6 +84,12 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
   useEffect(() => {
     if (page) document.title = `${t(`pages.${page.id}.title`)} | Videotranslator`
   }, [page, t])
+
+  useEffect(() => {
+    document
+      .querySelector('.tabs__tab--active')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [page])
 
   const logIn = () => {
     localStorage.setItem(LOGIN_KEY, '1')
@@ -110,7 +124,7 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     )
   }
 
-  if (!page) return <Navigate to="/transcribe" replace />
+  if (!page) return <Navigate to={EDITOR.path} replace />
 
   const content: Record<PageId, ReactNode> = {
     transcribe: (
@@ -136,47 +150,52 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     voiceover: <VoiceoverMaker />,
     youtube: <YoutubeDownloader pollIntervalMs={pollIntervalMs} onMakeClip={makeClip} />,
     cleanup: <VideoCleaner pollIntervalMs={pollIntervalMs} readers={readers} />,
-    editor: <VideoEditor pollIntervalMs={pollIntervalMs} readers={readers} />,
+    editor: (
+      <VideoEditor
+        key={editorKey}
+        pollIntervalMs={pollIntervalMs}
+        readers={readers}
+        onNew={startNewReel}
+      />
+    ),
+    instagram: page.id === INSTAGRAM.id ? <InstagramPage /> : null,
   }
 
   return (
-    <main className="app">
-      <header className="app__header">
-        <h1>Videotranslator</h1>
-        <div className="app__actions">
-          <UiLanguageSwitch />
-          <button type="button" className="button button--ghost" onClick={logOut}>
-            {t('app.logout')}
-          </button>
-        </div>
-      </header>
-      <nav className="tabs" aria-label={t('app.sections')}>
-        {PAGES.map(({ id, path }) => (
-          <NavLink
-            key={id}
-            to={path}
-            className={({ isActive }) => `tabs__tab${isActive ? ' tabs__tab--active' : ''}`}
-          >
-            {t(`pages.${id}.label`)}
-          </NavLink>
-        ))}
-      </nav>
-      {PAGES.map((candidate) => (
-        <div key={candidate.id} className="panel" hidden={page.id !== candidate.id}>
-          <PageIntro page={candidate} />
-          {jobId && page.id === candidate.id && (
-            <JobResult
-              key={jobId}
-              jobId={jobId}
-              pollIntervalMs={pollIntervalMs}
-              onBack={() => void navigate(candidate.path)}
-            />
-          )}
-          <div className="panel__body" hidden={Boolean(jobId)}>
-            {content[candidate.id]}
+    <div className="shell">
+      <SideMenu page={page} onLogOut={logOut} />
+      <main className="shell__main">
+        {TOOLS.includes(page) && (
+          <nav className="tabs" aria-label={t('app.tools')}>
+            {TOOLS.map(({ id, path }) => (
+              <NavLink
+                key={id}
+                to={path}
+                className={({ isActive }) => `tabs__tab${isActive ? ' tabs__tab--active' : ''}`}
+              >
+                {t(`pages.${id}.label`)}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        {PAGES.map((candidate) => (
+          <div key={candidate.id} className="panel" hidden={page.id !== candidate.id}>
+            <PageIntro page={candidate} />
+            {jobId && page.id === candidate.id && (
+              <JobResult
+                key={jobId}
+                jobId={jobId}
+                pollIntervalMs={pollIntervalMs}
+                onBack={() => void navigate(candidate.path)}
+                onNew={candidate === EDITOR ? startNewReel : undefined}
+              />
+            )}
+            <div className="panel__body" hidden={Boolean(jobId)}>
+              {content[candidate.id]}
+            </div>
           </div>
-        </div>
-      ))}
-    </main>
+        ))}
+      </main>
+    </div>
   )
 }

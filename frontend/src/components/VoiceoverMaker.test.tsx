@@ -70,14 +70,14 @@ test('adds background music with chosen volume', async () => {
     screen.getByLabelText('Фоновая музыка'),
     new File(['mp3'], 'calm.mp3', { type: 'audio/mpeg' }),
   )
-  fireEvent.change(screen.getByLabelText('Громкость музыки'), { target: { value: '30' } })
-  expect(screen.getByText('Громкость музыки: 30%')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Громкость музыки'), { target: { value: '37' } })
+  expect(screen.getByText('Громкость музыки: 37%')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
   await findOpenedJob('job1')
 
   const body = fetchMock.mock.calls[0]?.[1]?.body as FormData
   expect((body.get('music') as File).name).toBe('calm.mp3')
-  expect(body.get('music_volume')).toBe('0.3')
+  expect(body.get('music_volume')).toBe('0.37')
 })
 
 test('sends no music when none is chosen', async () => {

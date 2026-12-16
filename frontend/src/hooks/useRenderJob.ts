@@ -9,6 +9,7 @@ export function useRenderJob(pollIntervalMs: number) {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const { job, error: pollError } = useJob(jobId, pollIntervalMs)
 
+  const waiting = jobId !== null && !job && !pollError
   const processing = job?.status === 'queued' || job?.status === 'processing'
   const finished = job?.status === 'done' || job?.status === 'failed'
 
@@ -33,7 +34,7 @@ export function useRenderJob(pollIntervalMs: number) {
     job,
     uploading,
     finished,
-    busy: uploading || processing,
+    busy: uploading || waiting || processing,
     error: uploadError ?? pollError ?? job?.error ?? null,
     start,
     reset,

@@ -1,3 +1,4 @@
+import json
 import logging
 import queue
 import threading
@@ -19,7 +20,8 @@ from app.cleanup import (
     widened,
 )
 from app.diarization import Diarizer, assign_speakers
-from app.dubbing import Line, dub
+from app.dubbing import Line, dub, narrate
+from app.editor import Drafts, Speech
 from app.inpaint import Inpainter, inpaint_video
 from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
@@ -28,6 +30,7 @@ from app.schemas import (
     Job,
     JobKind,
     Language,
+    PublishTarget,
     Region,
     Segment,
     TargetLanguage,
@@ -35,7 +38,12 @@ from app.schemas import (
     Voice,
 )
 from app.subtitles import to_txt
-from app.transcription import ProgressCallback, Transcriber, Transcript
+from app.transcription import (
+    ProgressCallback,
+    TranscribedSegment,
+    Transcriber,
+    Transcript,
+)
 from app.translation import TranslationError, Translator, translate_segments
 from app.tts import Speaker, SpeechError
 from app.youtube import Downloader, DownloadError
@@ -47,6 +55,8 @@ SHUTDOWN_MESSAGE = "Сервер был остановлен до начала �
 REEL_ERROR_MESSAGE = "Не удалось собрать ролик. Проверь, что картинка открывается"
 REEL_TRANSCRIBE_SHARE = 0.8
 SPEECH_SHARE = 0.5
+SCRIPT_SHARE = 0.4
+SCAN_SHARE = 0.3
 NO_SPEAKER_MESSAGE = "Озвучка не настроена на сервере"
 NO_DOWNLOADER_MESSAGE = "Скачивание не настроено на сервере"
 NO_TEXT_DETECTOR_MESSAGE = "Поиск текста не настроен на сервере"
@@ -119,6 +129,12 @@ class JobStore:
         clean: bool = False,
         clean_mode: CleanMode = "quality",
         text_reader: TextReader = "vision",
+        publish_target: PublishTarget | None = None,
+        source_job: str | None = None,
+        script: str = "",
+        music_name: str | None = None,
+        music_start: float | None = None,
+        music_end: float | None = None,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -142,6 +158,12 @@ class JobStore:
             clean=clean,
             clean_mode=clean_mode,
             text_reader=text_reader,
+            publish_target=publish_target,
+            source_job=source_job,
+            script=script,
+            music_name=music_name,
+            music_start=music_start,
+            music_end=music_end,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -439,29 +461,34 @@ class JobRunner:
     def _make_edit(self, job: Job, media: Path, audio: Path, music: Music | None) -> None:
         start, end = job.clip_start or 0.0, job.clip_end or 0.0
         duration = end - start
+        drafts = Drafts(self._work_dir, job)
         piece = self._work_dir / f"{job.id}.piece.mp4"
-        cleaned = self._work_dir / f"{job.id}.clean.mp4"
         voice_track = self._work_dir / f"{job.id}.voice.wav"
         subtitles = self._work_dir / f"{job.id}.ass"
         try:
-            cut_video(media, start, duration, piece, self._render_ffmpeg)
-            video = self._clean(job, piece, cleaned) if job.clean else piece
-            self._store.update(job.id, progress=0.35)
-            extract_audio(video, audio)
-            transcript, segments, error = self._transcribe(job, audio, 0.35, 0.65)
+            voice: Path | None = None
+            script: Transcript | None = None
+            if job.text:
+                script, voice = self._read_script(job, duration, voice_track, drafts)
+            cleaning = (SCRIPT_SHARE, 0.8) if script else (0.05, 0.35)
+            video = self._edit_piece(job, media, piece, drafts, cleaning)
+            self._store.update(job.id, progress=cleaning[1])
+            if script:
+                transcript, error = script, None
+                segments = assign_speakers(script.segments, [])
+            else:
+                transcript, segments, error = self._hear(job, video, audio, drafts)
             spoken = job.translate_to or transcript.detected_language
             if job.voice and spoken != "en":
                 raise SpeechError(ENGLISH_ONLY_MESSAGE)
             texts = [seg.translation or seg.text for seg in segments] if job.voice else None
-            if job.voice and texts is not None:
-                if self._speaker is None:
-                    raise SpeechError(NO_SPEAKER_MESSAGE)
+            if job.voice and texts is not None and script is None:
                 lines = [
                     Line(seg.start, seg.end, text)
                     for seg, text in zip(segments, texts, strict=True)
                     if text.strip()
                 ]
-                dub(lines, duration, self._speaker, job.voice, voice_track, self._render_ffmpeg)
+                voice = self._dub(job, lines, duration, voice_track, drafts)
             self._store.update(job.id, progress=0.85)
             captions = texts if texts is not None else [seg.translation for seg in segments]
             subtitles.write_text(
@@ -475,25 +502,102 @@ class JobRunner:
                 self.output_path(job),
                 self._render_ffmpeg,
                 music,
-                voice_track if job.voice else None,
+                voice,
             )
         finally:
-            for leftover in (piece, cleaned, voice_track, subtitles):
+            for leftover in (piece, voice_track, subtitles):
                 leftover.unlink(missing_ok=True)
+            drafts.close()
         self._finish_captioned(job, transcript, segments, error)
 
-    def _clean(self, job: Job, piece: Path, cleaned: Path) -> Path:
+    def _edit_piece(
+        self, job: Job, media: Path, piece: Path, drafts: Drafts, share: tuple[float, float]
+    ) -> Path:
+        start, end = job.clip_start or 0.0, job.clip_end or 0.0
+        ready = drafts.path(".mp4", "clean", start, end, job.clean_mode, job.text_reader)
+        if job.clean and ready.is_file():
+            return ready
+        cut_video(media, start, end - start, piece, self._render_ffmpeg)
+        if not job.clean:
+            return piece
+        cleaned = self._work_dir / f"{job.id}.clean.mp4"
+        try:
+            return self._clean(job, piece, cleaned, *share).replace(ready)
+        finally:
+            cleaned.unlink(missing_ok=True)
+
+    def _hear(
+        self, job: Job, video: Path, audio: Path, drafts: Drafts
+    ) -> tuple[Transcript, list[Segment], str | None]:
+        ready = drafts.path(".json", "speech", job.clip_start, job.clip_end, job.translate_to)
+        if ready.is_file():
+            speech = Speech.model_validate_json(ready.read_text(encoding="utf-8"))
+            return speech.transcript, speech.segments, None
+        extract_audio(video, audio)
+        transcript, segments, error = self._transcribe(job, audio, 0.35, 0.65)
+        if error is None:
+            speech = Speech(transcript=transcript, segments=segments)
+            ready.write_text(speech.model_dump_json(), encoding="utf-8")
+        return transcript, segments, error
+
+    def _dub(
+        self, job: Job, lines: list[Line], duration: float, voice_track: Path, drafts: Drafts
+    ) -> Path:
+        if self._speaker is None or job.voice is None:
+            raise SpeechError(NO_SPEAKER_MESSAGE)
+        ready = drafts.path(".wav", "dub", job.voice, duration, json.dumps(lines))
+        if not ready.is_file():
+            dub(
+                lines,
+                duration,
+                self._speaker,
+                job.voice,
+                voice_track,
+                self._render_ffmpeg,
+                self._progress(job, 0.65, 0.85),
+            )
+            voice_track.replace(ready)
+        return ready
+
+    def _read_script(
+        self, job: Job, duration: float, voice_track: Path, drafts: Drafts
+    ) -> tuple[Transcript, Path]:
+        if self._speaker is None or job.voice is None:
+            raise SpeechError(NO_SPEAKER_MESSAGE)
+        ready = drafts.path(".wav", "script", job.voice, duration, job.text)
+        spoken = ready.with_suffix(".json")
+        if spoken.is_file():
+            return Transcript.model_validate_json(spoken.read_text(encoding="utf-8")), ready
+        lines = narrate(
+            job.text,
+            duration,
+            self._speaker,
+            job.voice,
+            voice_track,
+            self._render_ffmpeg,
+            self._progress(job, 0, SCRIPT_SHARE),
+        )
+        transcript = Transcript(
+            detected_language="en",
+            segments=[TranscribedSegment(**line._asdict(), words=[]) for line in lines],
+        )
+        voice_track.replace(ready)
+        spoken.write_text(transcript.model_dump_json(), encoding="utf-8")
+        return transcript, ready
+
+    def _clean(self, job: Job, piece: Path, cleaned: Path, start: float, end: float) -> Path:
+        scanned = start + (end - start) * SCAN_SHARE
         regions = scan_video(
             piece,
             self._work_dir / f"{job.id}-frames",
             self._text_detector(job),
-            self._progress(job, 0.05, 0.3),
+            self._progress(job, start, scanned),
             self._render_ffmpeg,
             self._scan_fps(job),
         )
         if not regions:
             return piece
-        self._wipe(job, piece, regions, cleaned, 0.3, 0.35)
+        self._wipe(job, piece, regions, cleaned, scanned, end)
         return cleaned
 
     @staticmethod

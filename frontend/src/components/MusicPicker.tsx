@@ -1,17 +1,18 @@
-import type { MusicChoice } from '../api/client'
 import { useTranslation } from 'react-i18next'
-
-export const DEFAULT_MUSIC_VOLUME = 0.15
+import type { Music } from '../hooks/useMusic'
+import { RangePicker } from './RangePicker'
+import { YoutubeSource } from './YoutubeSource'
 
 interface Props {
-  music: MusicChoice | null
+  music: Music
   disabled: boolean
-  onChange: (music: MusicChoice | null) => void
+  pollIntervalMs?: number
 }
 
-export function MusicPicker({ music, disabled, onChange }: Props) {
+export function MusicPicker({ music, disabled, pollIntervalMs }: Props) {
   const { t } = useTranslation()
-  const percent = Math.round((music?.volume ?? DEFAULT_MUSIC_VOLUME) * 100)
+  const { track, volume, piece, choose, setVolume, setPiece, setLoading } = music
+  const percent = Math.round(volume * 100)
 
   return (
     <div className="music">
@@ -22,36 +23,55 @@ export function MusicPicker({ music, disabled, onChange }: Props) {
           accept="audio/*"
           aria-label={t('music.input')}
           disabled={disabled}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            onChange(file ? { file, volume: music?.volume ?? DEFAULT_MUSIC_VOLUME } : null)
-          }}
+          onChange={(event) => choose(event.target.files?.[0] ?? null)}
         />
       </label>
-      {music && (
-        <div className="music__controls">
-          <label className="field music__volume">
-            <span>{t('music.volume', { percent })}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={percent}
-              aria-label={t('music.volumeInput')}
+      <YoutubeSource
+        mode="audio"
+        linkName={t('music.link')}
+        loadName={t('music.load')}
+        disabled={disabled}
+        onFile={choose}
+        onBusyChange={setLoading}
+        pollIntervalMs={pollIntervalMs}
+      />
+      {track && (
+        <>
+          <p className="youtube__title">{track.file.name}</p>
+          <div className="music__piece" role="group" aria-label={t('music.piece')}>
+            <RangePicker
+              audio
+              src={track.url}
+              value={piece}
               disabled={disabled}
-              onChange={(event) => onChange({ ...music, volume: Number(event.target.value) / 100 })}
+              onChange={setPiece}
             />
-          </label>
-          <button
-            type="button"
-            className="button button--ghost"
-            disabled={disabled}
-            onClick={() => onChange(null)}
-          >
-            {t('music.remove')}
-          </button>
-        </div>
+          </div>
+          <p className="status">{t('music.pieceHint')}</p>
+          <div className="music__controls">
+            <label className="field music__volume">
+              <span>{t('music.volume', { percent })}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={percent}
+                aria-label={t('music.volumeInput')}
+                disabled={disabled}
+                onChange={(event) => setVolume(Number(event.target.value) / 100)}
+              />
+            </label>
+            <button
+              type="button"
+              className="button button--ghost"
+              disabled={disabled}
+              onClick={() => choose(null)}
+            >
+              {t('music.remove')}
+            </button>
+          </div>
+        </>
       )}
     </div>
   )

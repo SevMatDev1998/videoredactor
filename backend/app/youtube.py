@@ -13,6 +13,18 @@ VIDEO_SORT = ["res:1080", "vcodec:h264", "acodec:m4a"]
 Progress = Callable[[float], None]
 
 
+REFUSALS = ("not a bot", "HTTP Error 403")
+REFUSED_MESSAGE = (
+    "Сайт с видео не дал его скачать. Попробуй другую ссылку или скачай видео на своем компьютере"
+)
+
+
+def describe_failure(reason: str) -> str:
+    if any(refusal in reason for refusal in REFUSALS):
+        return REFUSED_MESSAGE
+    return f"Не удалось скачать видео: {reason}"
+
+
 class DownloadError(Exception):
     pass
 
@@ -95,7 +107,7 @@ class YtDlpDownloader:
             with YoutubeDL(ydl_options(mode, target, progress)) as ydl:
                 info = ydl.extract_info(url, download=True)
         except YoutubeDLError as exc:
-            raise DownloadError(f"Не удалось скачать видео: {exc}") from exc
+            raise DownloadError(describe_failure(str(exc))) from exc
         if not target.exists():
             raise DownloadError("Не удалось скачать видео: файл не появился")
         if mode == "video":

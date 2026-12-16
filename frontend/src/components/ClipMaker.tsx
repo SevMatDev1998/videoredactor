@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
-import {
-  createClip,
-  videoUrl,
-  type Job,
-  type MusicChoice,
-  type TargetLanguage,
-} from '../api/client'
+import { createClip, videoUrl, type Job, type TargetLanguage } from '../api/client'
 import { useLaunch } from '../hooks/useLaunch'
+import { useMusic } from '../hooks/useMusic'
 import { TranslationSelect } from './TranslationSelect'
 import { MusicPicker } from './MusicPicker'
 import { EMPTY_RANGE, readRange, type RangeText } from '../format'
@@ -37,7 +32,7 @@ export function ClipMaker({ pollIntervalMs = 2000, downloaded }: Props) {
   )
   const [rangeText, setRangeText] = useState<RangeText>(EMPTY_RANGE)
   const [translateTo, setTranslateTo] = useState<TargetLanguage | null>(null)
-  const [music, setMusic] = useState<MusicChoice | null>(null)
+  const music = useMusic()
   const launch = useLaunch()
 
   useEffect(() => {
@@ -56,7 +51,7 @@ export function ClipMaker({ pollIntervalMs = 2000, downloaded }: Props) {
 
   const submit = () => {
     if (video && start !== undefined && end !== undefined) {
-      void launch.launch(() => createClip(video.video, start, end, translateTo, music))
+      void launch.launch(() => createClip(video.video, start, end, translateTo, music.choice))
     }
   }
 
@@ -96,12 +91,12 @@ export function ClipMaker({ pollIntervalMs = 2000, downloaded }: Props) {
         onChange={setTranslateTo}
       />
 
-      <MusicPicker music={music} disabled={launch.uploading} onChange={setMusic} />
+      <MusicPicker music={music} disabled={launch.uploading} pollIntervalMs={pollIntervalMs} />
 
       <button
         type="button"
         className="button"
-        disabled={!ready || launch.uploading}
+        disabled={!ready || !music.ready || launch.uploading}
         onClick={submit}
       >
         {t('common.makeClip')}

@@ -290,7 +290,7 @@ def _merge(boxes: list[Box]) -> list[Box]:
     return merged if len(merged) == len(boxes) else _merge(merged)
 
 
-def _probe_duration(video: Path) -> float:
+def probe_duration(video: Path) -> float:
     result = subprocess.run(
         [
             *("ffprobe", "-v", "error", "-show_entries", "format=duration"),
@@ -369,7 +369,7 @@ def scan_video(
     ffmpeg: str = "ffmpeg",
     fps: int = SCAN_FPS,
 ) -> list[Region]:
-    duration = _probe_duration(video)
+    duration = probe_duration(video)
     try:
         frames = _extract_frames(video, folder, ffmpeg, fps)
         if not frames:

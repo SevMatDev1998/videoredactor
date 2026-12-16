@@ -1,6 +1,8 @@
 import { videoUrl, type Job } from '../api/client'
 import { useJob } from '../hooks/useJob'
 import { JobProgress } from './JobProgress'
+import { NewReel } from './NewReel'
+import { PublishPanel } from './PublishPanel'
 import { TranscriptView } from './TranscriptView'
 import { useTranslation } from 'react-i18next'
 
@@ -8,6 +10,7 @@ interface Props {
   jobId: string
   pollIntervalMs?: number
   onBack: () => void
+  onNew?: () => void
 }
 
 function FinishedVideo({ job }: { job: Job }) {
@@ -20,14 +23,17 @@ function FinishedVideo({ job }: { job: Job }) {
         src={videoUrl(job.id)}
         aria-label={t('result.video')}
       />
-      <a className="button" href={videoUrl(job.id)} download>
-        {t('result.download')}
-      </a>
+      <div className="reel__side">
+        <a className="button" href={videoUrl(job.id)} download>
+          {t('result.download')}
+        </a>
+        <PublishPanel job={job} />
+      </div>
     </div>
   )
 }
 
-export function JobResult({ jobId, pollIntervalMs = 2000, onBack }: Props) {
+export function JobResult({ jobId, pollIntervalMs = 2000, onBack, onNew }: Props) {
   const { t } = useTranslation()
   const { job, error, lost } = useJob(jobId, pollIntervalMs)
   const finished = job?.status === 'done' || job?.status === 'failed'
@@ -44,9 +50,12 @@ export function JobResult({ jobId, pollIntervalMs = 2000, onBack }: Props) {
       {job?.status === 'done' &&
         (job.kind === 'transcript' ? <TranscriptView job={job} /> : <FinishedVideo job={job} />)}
       {(finished || problem) && (
-        <button type="button" className="button button--ghost" onClick={onBack}>
-          {t('result.again')}
-        </button>
+        <div className="result-actions">
+          <button type="button" className="button button--ghost" onClick={onBack}>
+            {t(onNew ? 'result.change' : 'result.again')}
+          </button>
+          {onNew && <NewReel onNew={onNew} />}
+        </div>
       )}
     </section>
   )
