@@ -157,6 +157,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/sources': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create Source */
+    post: operations['create_source_api_sources_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/clips': {
     parameters: {
       query?: never
@@ -540,6 +557,14 @@ export interface components {
       language: 'auto' | 'ru' | 'hy' | 'en'
       /** Translate To */
       translate_to?: ('ru' | 'hy' | 'en') | null
+    }
+    /** Body_create_source_api_sources_post */
+    Body_create_source_api_sources_post: {
+      /**
+       * Video
+       * Format: binary
+       */
+      video: string
     }
     /** Body_create_voiceover_api_voiceovers_post */
     Body_create_voiceover_api_voiceovers_post: {
@@ -1036,6 +1061,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/x-www-form-urlencoded': components['schemas']['Body_create_download_api_downloads_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Job']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_source_api_sources_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_create_source_api_sources_post']
       }
     }
     responses: {

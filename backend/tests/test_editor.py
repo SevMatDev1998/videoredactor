@@ -10,6 +10,7 @@ from app.editor import EditorProject
 from app.remote import FileTable
 from app.schemas import Segment
 from app.uploads import remove_older_than
+from app.youtube import UNREADABLE_VIDEO_MESSAGE
 from tests.conftest import (
     RENDER_FFMPEG,
     FakeDownloader,
@@ -255,3 +256,30 @@ def test_a_forgotten_reel_does_not_block_a_new_one(studio: Studio) -> None:
         assert client.get("/api/editor").json() is None
         fresh = finish_edit(client, finish_download(client)["id"])
         assert client.get("/api/editor").json()["id"] == fresh["id"]
+
+
+def upload_source(client: TestClient, name: str, content: bytes) -> dict[str, Any]:
+    response = client.post("/api/sources", files={"video": (name, content)})
+    assert response.status_code == 202, response.text
+    return wait_for_status(client, response.json()["id"], {"done", "failed"})
+
+
+@requires_libass
+def test_makes_a_reel_from_an_uploaded_file(studio: Studio, make_media: MakeMedia) -> None:
+    content = make_media("phone.mov", seconds=3).read_bytes()
+    with studio.open() as client:
+        source = upload_source(client, "IMG_1769.MOV", content)
+        assert (source["status"], source["title"]) == ("done", "IMG_1769")
+        video = client.get(f"/api/jobs/{source['id']}/video")
+        assert video.headers["content-type"] == "video/mp4"
+        finish_edit(client, source["id"])
+        assert client.get("/api/editor").json()["source_job"] == source["id"]
+        assert len(list(studio.work_dir.glob("*.*"))) == 3
+
+
+def test_explains_a_broken_uploaded_file(studio: Studio) -> None:
+    with studio.open() as client:
+        source = upload_source(client, "broken.mp4", b"not a video")
+        rejected = client.post("/api/sources", files={"video": ("song.mp3", b"x")})
+    assert (source["status"], source["error"]) == ("failed", UNREADABLE_VIDEO_MESSAGE)
+    assert rejected.status_code == 415

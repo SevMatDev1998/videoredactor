@@ -9,6 +9,7 @@ from app.youtube import (
     YtDlpDownloader,
     describe_failure,
     ensure_h264,
+    import_video,
     is_supported_url,
     ydl_options,
 )
@@ -154,3 +155,11 @@ def test_explains_when_the_site_refuses_the_server(reason: str) -> None:
 
 def test_keeps_the_reason_of_other_failures() -> None:
     assert describe_failure("Private video") == "Не удалось скачать видео: Private video"
+
+
+def test_import_video_converts_only_when_needed(tmp_path: Path) -> None:
+    for codec in ("libx264", "libvpx-vp9"):
+        source = make_video(tmp_path / f"{codec}.mkv", codec)
+        target = tmp_path / f"{codec}.mp4"
+        import_video(source, target)
+        assert codecs(target) == ["h264", "aac"]

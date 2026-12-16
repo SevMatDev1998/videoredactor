@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import UploadFile
 
 ALLOWED_EXTENSIONS = frozenset({".mp4", ".mov", ".mkv", ".webm", ".avi", ".mp3", ".wav", ".m4a"})
+VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".mkv", ".webm", ".avi"})
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 MUSIC_EXTENSIONS = frozenset({".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac"})
 CHUNK_SIZE = 1024 * 1024

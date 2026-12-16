@@ -71,6 +71,7 @@ export const en: Messages = {
     scan: 'Looking for text and logos',
     cleanup: 'Cleaning',
     edit: 'Editing',
+    import: 'Preparing video',
     publish: 'Publishing to Instagram',
   },
   result: {
@@ -205,6 +206,7 @@ export const en: Messages = {
   },
   editor: {
     load: 'Load video',
+    chooseFile: 'Choose file',
     question: 'Which video shall we make a reel from?',
     lastResult: 'Last result',
     textStep: 'Text and subtitles',
@@ -329,7 +331,7 @@ export const en: Messages = {
       summary:
         'Makes a ready Reels video from a YouTube or Instagram video in one click: cuts the piece you need, optionally removes text and logos, adds subtitles in the language you want, can replace the voice and add music. The result is vertical 1080x1920.',
       steps: [
-        'Paste a YouTube or Instagram link and click "Load video".',
+        'Paste a YouTube or Instagram link and click "Load video". Or click "Choose file" to take a video from your computer or phone.',
         'Choose the start and end in the player or click "Whole video".',
         'If needed, tick "Remove text and logos": all found text is erased automatically. The higher the cleaning quality, the cleaner the result and the longer the wait. "Low quality" takes seconds but may leave a smudge.',
         'In "Text source" choose "Speech from the video" or "My own text". The voice reads your English text instead of the original sound, and it also appears as subtitles.',

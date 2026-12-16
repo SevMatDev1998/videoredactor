@@ -153,6 +153,12 @@ export function createDownload(url: string, mode: DownloadMode): Promise<Job> {
   return requestJob('/api/downloads', { method: 'POST', body })
 }
 
+export function uploadSource(video: File): Promise<Job> {
+  const body = new FormData()
+  body.append('video', video)
+  return requestJob('/api/sources', { method: 'POST', body })
+}
+
 export type Region = Job['regions'][number]
 
 export type TextReader = Job['text_reader']

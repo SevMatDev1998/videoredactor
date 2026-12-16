@@ -13,6 +13,9 @@ VIDEO_SORT = ["res:1080", "vcodec:h264", "acodec:m4a"]
 Progress = Callable[[float], None]
 
 
+H264_ARGS = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p")
+COPY_ARGS = ("-c:v", "copy")
+UNREADABLE_VIDEO_MESSAGE = "Не удалось прочитать видео из файла. Попробуй mp4 или mov"
 REFUSALS = ("not a bot", "HTTP Error 403")
 REFUSED_MESSAGE = (
     "Сайт с видео не дал его скачать. Попробуй другую ссылку или скачай видео на своем компьютере"
@@ -79,23 +82,34 @@ def _video_codec(video: Path) -> str:
     ).stdout.strip()
 
 
-def ensure_h264(video: Path) -> None:
-    if _video_codec(video) in ("h264", ""):
-        return
-    converted = video.with_name(f"{video.stem}.h264{video.suffix}")
+def _convert(video: Path, target: Path, video_args: tuple[str, ...]) -> bool:
     result = subprocess.run(
         [
-            *("ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-map", "0:a?"),
-            *("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"),
-            *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(converted)),
+            *("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video)),
+            *("-map", "0:v:0", "-map", "0:a:0?", *video_args),
+            *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(target)),
         ],
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
-        converted.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+    return result.returncode == 0
+
+
+def ensure_h264(video: Path) -> None:
+    if _video_codec(video) in ("h264", ""):
+        return
+    converted = video.with_name(f"{video.stem}.h264{video.suffix}")
+    if not _convert(video, converted, H264_ARGS):
         raise DownloadError("Не удалось перевести видео в формат h264")
     converted.replace(video)
+
+
+def import_video(source: Path, target: Path) -> None:
+    codec = _video_codec(source)
+    if not codec or not _convert(source, target, COPY_ARGS if codec == "h264" else H264_ARGS):
+        raise DownloadError(UNREADABLE_VIDEO_MESSAGE)
 
 
 class YtDlpDownloader:

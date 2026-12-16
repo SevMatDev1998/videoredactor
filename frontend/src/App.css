@@ -755,6 +755,20 @@ progress::-moz-progress-bar {
   flex: 1 1 280px;
 }
 
+.editor__start .button {
+  align-self: flex-end;
+}
+
+.editor__file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.editor__file--busy {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .editor__start .youtube__url {
   max-width: none;
 }

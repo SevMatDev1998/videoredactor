@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import {
   createDownload,
   createEdit,
+  uploadSource,
   type CleanMode,
   videoUrl,
   voiceSampleUrl,
@@ -60,6 +61,7 @@ export function VideoEditor(props: Props) {
 function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormProps) {
   const { t } = useTranslation()
   const saved = draft?.edit
+  const [uploadingFile, setUploadingFile] = useState(false)
   const [editId, setEditId] = useState(saved?.id)
   const [url, setUrl] = useState('')
   const [rangeText, setRangeText] = useState<RangeText>(() =>
@@ -90,6 +92,13 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
   const { range } = readRange(rangeText)
   const start = range?.start
   const end = range?.end
+
+  const loadFile = (file: File | undefined) => {
+    if (!file) return
+    setUploadingFile(true)
+    setRangeText(EMPTY_RANGE)
+    void download.start(() => uploadSource(file)).finally(() => setUploadingFile(false))
+  }
 
   const load = () => {
     if (!link) return
@@ -147,8 +156,27 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
           <button type="button" className="button" disabled={!link || busy} onClick={load}>
             {t('editor.load')}
           </button>
+          <label
+            className={`button button--ghost editor__file${busy ? ' editor__file--busy' : ''}`}
+          >
+            {t('editor.chooseFile')}
+            <input
+              className="visually-hidden"
+              type="file"
+              accept="video/*,.mkv"
+              disabled={busy}
+              onChange={(event) => {
+                loadFile(event.target.files?.[0])
+                event.target.value = ''
+              }}
+            />
+          </label>
         </div>
-        {download.uploading && <p className="status">{t('common.sendingLink')}</p>}
+        {download.uploading && (
+          <p className="status">
+            {t(uploadingFile ? 'common.uploadingVideo' : 'common.sendingLink')}
+          </p>
+        )}
         {download.job && !download.finished && <JobProgress job={download.job} />}
         {download.error && (
           <p className="error" role="alert">

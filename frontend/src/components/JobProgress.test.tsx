@@ -11,6 +11,10 @@ test('names the stage after the kind of job', () => {
   expect(screen.getByText('Озвучка')).toBeInTheDocument()
 
   rerender(<JobProgress job={makeJob({ kind: 'download', status: 'processing' })} />)
+  expect(screen.getByText('Подготовка видео')).toBeInTheDocument()
+
+  const source_url = 'https://youtu.be/jNQXAC9IVRw'
+  rerender(<JobProgress job={makeJob({ kind: 'download', status: 'processing', source_url })} />)
   expect(screen.getByText('Скачивание')).toBeInTheDocument()
 
   rerender(<JobProgress job={makeJob({ kind: 'scan', status: 'processing' })} />)

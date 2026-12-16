@@ -46,7 +46,7 @@ from app.transcription import (
 )
 from app.translation import TranslationError, Translator, translate_segments
 from app.tts import Speaker, SpeechError
-from app.youtube import Downloader, DownloadError
+from app.youtube import Downloader, DownloadError, import_video
 
 logger = logging.getLogger(__name__)
 
@@ -227,6 +227,10 @@ class JobRunner:
         audio = self._work_dir / f"{job_id}.wav"
         try:
             job = self._store.update(job_id, status="processing")
+            if job.kind == "download" and media:
+                import_video(media, self.output_path(job))
+                self._store.update(job_id, status="done", progress=1.0)
+                return
             if job.kind == "download":
                 self._download(job)
                 return

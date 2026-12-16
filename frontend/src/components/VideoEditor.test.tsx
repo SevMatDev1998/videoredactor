@@ -225,3 +225,23 @@ test('opens the saved reel with all its settings', async () => {
     music_end: '107.5',
   })
 })
+
+test('takes a video file instead of a link', async () => {
+  const user = userEvent.setup()
+  const uploaded = { ...downloaded, title: 'IMG_1769' }
+  const fetchMock = stubFetch(
+    jsonResponse({ ...uploaded, status: 'queued' }, 202),
+    jsonResponse(uploaded),
+  )
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+
+  const file = new File(['movie'], 'IMG_1769.MOV', { type: 'video/quicktime' })
+  await user.upload(screen.getByLabelText('Выбрать файл'), file)
+
+  expect(await screen.findByText('IMG_1769')).toBeInTheDocument()
+  expect(screen.getByLabelText('Исходное видео')).toHaveAttribute('src', '/api/jobs/yt1/video')
+  const [url, init] = fetchMock.mock.calls[0] ?? []
+  expect(url).toBe('/api/sources')
+  const body = init?.body as FormData
+  expect((body.get('video') as File).name).toBe('IMG_1769.MOV')
+})

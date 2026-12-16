@@ -10,10 +10,13 @@ const isLabeled = (kind: Job['kind']): kind is LabeledKind => KINDS.some((item) 
 export function JobProgress({ job }: { job: Job }) {
   const { t } = useTranslation()
   const percent = Math.round(job.progress * 100)
+  const importing = job.kind === 'download' && !job.source_url
   const label =
-    job.status === 'processing' && isLabeled(job.kind)
-      ? t(`progress.${job.kind}`)
-      : t(`progress.${job.status}`)
+    importing && job.status === 'processing'
+      ? t('progress.import')
+      : job.status === 'processing' && isLabeled(job.kind)
+        ? t(`progress.${job.kind}`)
+        : t(`progress.${job.status}`)
   return (
     <div className="progress">
       <div className="progress__label">

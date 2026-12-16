@@ -41,6 +41,7 @@ from app.uploads import (
     ALLOWED_EXTENSIONS,
     IMAGE_EXTENSIONS,
     MUSIC_EXTENSIONS,
+    VIDEO_EXTENSIONS,
     FileTooLarge,
     UnsupportedFileType,
     save_upload,
@@ -277,6 +278,14 @@ def build_router(
             )
         job = store.create("auto", kind="download", source_url=url.strip(), download_mode=mode)
         worker.submit(job.id)
+        return job
+
+    @router.post("/sources", status_code=status.HTTP_202_ACCEPTED)
+    async def create_source(video: Annotated[UploadFile, File()]) -> Job:
+        media = await save(video, VIDEO_EXTENSIONS)
+        created = store.create("auto", kind="download", download_mode="video")
+        job = store.update(created.id, title=Path(video.filename or "").stem)
+        worker.submit(job.id, media)
         return job
 
     @router.post("/clips", status_code=status.HTTP_202_ACCEPTED)
