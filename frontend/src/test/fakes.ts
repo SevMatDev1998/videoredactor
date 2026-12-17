@@ -21,6 +21,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     text_reader: 'vision',
     script: '',
     branded: false,
+    remove_music: false,
     error: null,
     ...overrides,
   }

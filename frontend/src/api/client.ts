@@ -203,7 +203,7 @@ export function createCleanup(source: Job, regions: Region[], mode: CleanMode): 
 }
 
 export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
-  Partial<Pick<Job, 'text_reader' | 'text'>>
+  Partial<Pick<Job, 'text_reader' | 'text' | 'remove_music'>>
 
 export function createEdit(
   source: Job,
@@ -223,6 +223,7 @@ export function createEdit(
   if (options.translate_to) body.append('translate_to', options.translate_to)
   if (options.voice) body.append('voice', options.voice)
   if (options.text) body.append('text', options.text)
+  if (options.remove_music) body.append('remove_music', 'true')
   appendMusic(body, music)
   if (brand) body.append('brand', brand)
   return requestJob('/api/edits', { method: 'POST', body })

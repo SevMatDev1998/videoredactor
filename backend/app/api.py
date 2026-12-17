@@ -369,6 +369,7 @@ def build_router(
         music_start: Annotated[float, Form()] = 0,
         music_end: Annotated[float | None, Form()] = None,
         brand: Annotated[UploadFile | None, File()] = None,
+        remove_music: Annotated[bool, Form()] = False,
     ) -> Job:
         text_reader = enabled_reader(reader)
         if problem := clip_range_error(start, end):
@@ -391,6 +392,7 @@ def build_router(
             "auto",
             kind="edit",
             branded=layer is not None,
+            remove_music=remove_music and voice is None,
             source_job=source_job,
             script=script,
             music_name=music.filename if music else None,

@@ -1280,6 +1280,11 @@
               }
             ],
             "title": "Brand"
+          },
+          "remove_music": {
+            "type": "boolean",
+            "title": "Remove Music",
+            "default": false
           }
         },
         "type": "object",
@@ -2064,6 +2069,11 @@
           "branded": {
             "type": "boolean",
             "title": "Branded",
+            "default": false
+          },
+          "remove_music": {
+            "type": "boolean",
+            "title": "Remove Music",
             "default": false
           }
         },

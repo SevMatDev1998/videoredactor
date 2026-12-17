@@ -86,6 +86,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const [dubbing, setDubbing] = useState(Boolean(saved?.voice && !saved.script))
   const [voice, setVoice] = useState<Voice>(saved?.voice ?? 'kokoro-female')
   const [brandShown, setBrandShown] = useState(saved?.branded ?? true)
+  const [removeMusic, setRemoveMusic] = useState(saved?.remove_music ?? false)
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -93,6 +94,8 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const link = url.trim()
   const ownText = textSource === 'own'
   const script = text.trim()
+  const speaks = ownText || dubbing
+  const withoutMusic = removeMusic && !speaks
   const branded = brand.filled && brandShown
   const busy = download.busy || launch.uploading
   const { range } = readRange(rangeText)
@@ -126,6 +129,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       translate_to: ownText ? null : translateTo,
       voice: ownText || dubbing ? voice : null,
       text: ownText ? script : '',
+      remove_music: withoutMusic,
     }
     void launch.launch(async () => {
       await brand.save()
@@ -142,7 +146,10 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
     : translateTo
       ? t(`languages.${translateTo}`)
       : t('common.asInVideo')
-  const speaks = ownText || dubbing
+  const musicValue = [
+    withoutMusic ? t('editor.musicRemoved') : null,
+    music.track?.file.name,
+  ].filter(Boolean)
 
   if (!source) {
     return (
@@ -310,8 +317,21 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           <Step
             icon="music"
             title={t('editor.musicStep')}
-            value={music.track?.file.name ?? t('editor.noMusic')}
+            value={musicValue.join(', ') || t('editor.noMusic')}
           >
+            {speaks ? (
+              <p className="status">{t('editor.musicGone')}</p>
+            ) : (
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={removeMusic}
+                  disabled={busy}
+                  onChange={(event) => setRemoveMusic(event.target.checked)}
+                />
+                {t('editor.removeMusic')}
+              </label>
+            )}
             <MusicPicker music={music} disabled={busy} pollIntervalMs={pollIntervalMs} />
           </Step>
 

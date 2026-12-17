@@ -96,6 +96,7 @@ test('keeps the original sound and no cleaning by default', async () => {
 
   const body = editFetch.mock.calls[0]?.[1]?.body as FormData
   expect(body.get('clean')).toBe('false')
+  expect(body.has('remove_music')).toBe(false)
   expect(body.has('reader')).toBe(false)
   expect(screen.queryByLabelText('Способ чистки')).not.toBeInTheDocument()
   expect(body.has('voice')).toBe(false)
@@ -168,6 +169,42 @@ test('does not send own text after switching back to the video speech', async ()
   const body = editFetch.mock.calls[0]?.[1]?.body as FormData
   expect(body.has('text')).toBe(false)
   expect(body.has('voice')).toBe(false)
+})
+
+test('removes the music of the video and remembers the choice', async () => {
+  const user = userEvent.setup()
+  const saved = edit({
+    status: 'done',
+    source_job: 'yt1',
+    clip_start: 0,
+    clip_end: 8,
+    remove_music: true,
+  })
+  const answers: Record<string, Response> = {
+    '/api/editor': jsonResponse(saved),
+    '/api/brand': jsonResponse(null),
+    '/api/jobs/yt1': jsonResponse(downloaded),
+    '/api/edits': jsonResponse(edit({ id: 'edit2' }), 202),
+  }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    void init
+    const answer = answers[url]
+    if (!answer) throw new Error(url)
+    return answer.clone()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+
+  expect(await screen.findByLabelText('Убрать музыку из видео')).toBeChecked()
+  expect(screen.getByText('Из видео убрана')).toBeInTheDocument()
+  await user.click(screen.getByLabelText('Заменить голос'))
+  expect(screen.queryByLabelText('Убрать музыку из видео')).not.toBeInTheDocument()
+  await user.click(screen.getByLabelText('Заменить голос'))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const sent = fetchMock.mock.calls.find(([url]) => url === '/api/edits')?.[1]?.body as FormData
+  expect(sent.get('remove_music')).toBe('true')
 })
 
 test('opens the saved reel with all its settings', async () => {

@@ -91,6 +91,7 @@ class Job(BaseModel):
     music_start: float | None = None
     music_end: float | None = None
     branded: bool = False
+    remove_music: bool = False
 
 
 class Brand(BaseModel):

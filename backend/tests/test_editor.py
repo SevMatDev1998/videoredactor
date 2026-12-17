@@ -20,9 +20,11 @@ from tests.conftest import (
     FakeTranscriber,
     GrayInpainter,
     MakeMedia,
+    QuarterSeparator,
     requires_libass,
 )
 from tests.test_api import finish_download, make_client, post_edit, wait_for_status
+from tests.test_separation import read_sound
 
 HELLO = [Segment(start=0.2, end=1, text="Hello")]
 
@@ -34,6 +36,7 @@ class Studio:
         self.speaker = FakeSpeaker()
         self.detector = FakeTextDetector()
         self.inpainter = GrayInpainter()
+        self.separator = QuarterSeparator()
         self._tmp_path = tmp_path
         self._video = video
 
@@ -45,6 +48,7 @@ class Studio:
             downloader=FakeDownloader(self._video),
             text_detector=self.detector,
             inpainter=self.inpainter,
+            separator=self.separator,
             ffmpeg_render=RENDER_FFMPEG,
             **options,
         )
@@ -141,6 +145,45 @@ def test_own_text_is_read_once_until_it_changes(studio: Studio) -> None:
         finish_edit(client, source, text="Stay positive.", music_volume="0.5")
         finish_edit(client, source, text="Keep going.")
     assert [text for text, _ in studio.speaker.calls] == ["Stay positive.", "Keep going."]
+
+
+@requires_libass
+def test_removes_the_music_once_and_hears_the_speech_without_it(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        plain = finish_edit(client, source)
+        assert studio.separator.blocks == []
+        assert plain["remove_music"] is False
+
+        job = finish_edit(client, source, remove_music="true")
+        assert job["remove_music"] is True
+        assert len(studio.separator.blocks) == 1
+        assert len(studio.transcriber.calls) == 2
+
+        finish_edit(client, source, remove_music="true", clean="true")
+        assert len(studio.separator.blocks) == 1
+        assert len(studio.transcriber.calls) == 2
+
+
+@requires_libass
+def test_the_reel_gets_the_sound_without_music(studio: Studio, tmp_path: Path) -> None:
+    studio.separator.share = 0.0
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        job = finish_edit(client, source, remove_music="true")
+        reel = tmp_path / "reel.mp4"
+        reel.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
+    assert read_sound(reel).std() < 0.001
+
+
+@requires_libass
+def test_another_voice_leaves_no_music_to_remove(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        dubbed = finish_edit(client, source, remove_music="true", voice="kokoro-male")
+        own = finish_edit(client, source, remove_music="true", text="Stay positive.")
+    assert (dubbed["remove_music"], own["remove_music"]) == (False, False)
+    assert studio.separator.blocks == []
 
 
 @requires_libass

@@ -603,6 +603,11 @@ export interface components {
       music_end?: number | null
       /** Brand */
       brand?: string | null
+      /**
+       * Remove Music
+       * @default false
+       */
+      remove_music: boolean
     }
     /** Body_create_job_api_jobs_post */
     Body_create_job_api_jobs_post: {
@@ -922,6 +927,11 @@ export interface components {
        * @default false
        */
       branded: boolean
+      /**
+       * Remove Music
+       * @default false
+       */
+      remove_music: boolean
     }
     /** Region */
     Region: {

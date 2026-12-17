@@ -60,6 +60,7 @@ SPEECH_SHARE = 0.5
 SCRIPT_SHARE = 0.4
 SCAN_SHARE = 0.3
 SPLIT_SHARE = 0.95
+HEARD_FROM = 0.5
 NO_SPEAKER_MESSAGE = "Озвучка не настроена на сервере"
 NO_DOWNLOADER_MESSAGE = "Скачивание не настроено на сервере"
 NO_TEXT_DETECTOR_MESSAGE = "Поиск текста не настроен на сервере"
@@ -150,6 +151,7 @@ class JobStore:
         music_start: float | None = None,
         music_end: float | None = None,
         branded: bool = False,
+        remove_music: bool = False,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -180,6 +182,7 @@ class JobStore:
             music_start=music_start,
             music_end=music_end,
             branded=branded,
+            remove_music=remove_music,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -522,11 +525,12 @@ class JobRunner:
             cleaning = (SCRIPT_SHARE, 0.8) if script else (0.05, 0.35)
             video = self._edit_piece(job, media, piece, drafts, cleaning)
             self._store.update(job.id, progress=cleaning[1])
+            speech = self._speech_only(job, video, drafts) if job.remove_music else None
             if script:
                 transcript, error = script, None
                 segments = assign_speakers(script.segments, [])
             else:
-                transcript, segments, error = self._hear(job, video, audio, drafts)
+                transcript, segments, error = self._hear(job, speech or video, audio, drafts)
             spoken = job.translate_to or transcript.detected_language
             if job.voice and spoken != "en":
                 raise SpeechError(ENGLISH_ONLY_MESSAGE)
@@ -551,7 +555,7 @@ class JobRunner:
                 self.output_path(job),
                 self._render_ffmpeg,
                 music,
-                voice,
+                voice or speech,
                 brand_path(self._work_dir, job) if job.branded else None,
             )
         finally:
@@ -576,15 +580,34 @@ class JobRunner:
         finally:
             cleaned.unlink(missing_ok=True)
 
+    def _speech_only(self, job: Job, video: Path, drafts: Drafts) -> Path:
+        if self._separator is None:
+            raise ValueError(NO_SEPARATOR_MESSAGE)
+        ready = drafts.path(".wav", "no-music", job.clip_start, job.clip_end)
+        if not ready.is_file():
+            track = self._work_dir / f"{job.id}.speech.wav"
+            progress = self._progress(job, 0.35, HEARD_FROM)
+            try:
+                split_sound(video, track, None, self._separator, progress, self._render_ffmpeg)
+                track.replace(ready)
+            finally:
+                track.unlink(missing_ok=True)
+        return ready
+
     def _hear(
         self, job: Job, video: Path, audio: Path, drafts: Drafts
     ) -> tuple[Transcript, list[Segment], str | None]:
-        ready = drafts.path(".json", "speech", job.clip_start, job.clip_end, job.translate_to)
+        mark = ["no-music"] if job.remove_music else []
+        ready = drafts.path(
+            ".json", "speech", job.clip_start, job.clip_end, job.translate_to, *mark
+        )
         if ready.is_file():
             speech = Speech.model_validate_json(ready.read_text(encoding="utf-8"))
             return speech.transcript, speech.segments, None
         extract_audio(video, audio)
-        transcript, segments, error = self._transcribe(job, audio, 0.35, 0.65)
+        transcript, segments, error = self._transcribe(
+            job, audio, HEARD_FROM if job.remove_music else 0.35, 0.65
+        )
         if error is None:
             speech = Speech(transcript=transcript, segments=segments)
             ready.write_text(speech.model_dump_json(), encoding="utf-8")
