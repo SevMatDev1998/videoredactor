@@ -22,7 +22,8 @@ from app.cleanup import (
 from app.diarization import Diarizer, assign_speakers
 from app.dubbing import Line, dub, narrate
 from app.editor import Drafts, Speech
-from app.inpaint import Inpainter, inpaint_video
+from app.erase import erase_video
+from app.inpaint import Inpainter
 from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
     CleanMode,
@@ -688,7 +689,7 @@ class JobRunner:
         if self._inpainter is None:
             raise CleanupError(NO_INPAINTER_MESSAGE)
         progress = self._progress(job, start, end)
-        inpaint_video(video, regions, target, self._inpainter, progress, self._render_ffmpeg)
+        erase_video(video, regions, target, self._inpainter, progress, self._render_ffmpeg)
 
 
 class JobWorker:

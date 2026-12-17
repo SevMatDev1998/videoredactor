@@ -191,11 +191,10 @@ def test_another_piece_is_made_from_scratch(studio: Studio) -> None:
     with studio.open() as client:
         source = finish_download(client)["id"]
         finish_edit(client, source, clean="true")
-        painted = studio.inpainter.calls
         studio.detector.frames = 0
         finish_edit(client, source, clean="true", end="1.5")
     assert len(studio.transcriber.calls) == 2
-    assert studio.inpainter.calls > painted
+    assert studio.detector.frames > 0
 
 
 @requires_libass

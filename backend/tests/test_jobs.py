@@ -741,7 +741,9 @@ def test_worker_refuses_a_non_english_voice(make_media: MakeMedia, tmp_path: Pat
     assert list(tmp_path.iterdir()) == []
 
 
-def test_worker_paints_over_text_in_quality_mode(make_media: MakeMedia, tmp_path: Path) -> None:
+def test_worker_takes_a_still_background_from_later_frames(
+    make_media: MakeMedia, tmp_path: Path
+) -> None:
     media = tmp_path / "in.mp4"
     make_media("v.mp4", seconds=2).rename(media)
     store = JobStore()
@@ -751,11 +753,11 @@ def test_worker_paints_over_text_in_quality_mode(make_media: MakeMedia, tmp_path
     result = run_cleanup_job(job, store, media, tmp_path, inpainter)
 
     assert result.status == "done", result.error
-    assert inpainter.calls == 5
+    assert inpainter.calls == 0
     assert [p.name for p in tmp_path.iterdir()] == [f"{job.id}.mp4"]
 
 
-def test_worker_paints_with_time_to_spare_in_best_mode(
+def test_worker_paints_what_later_frames_cannot_show_in_best_mode(
     make_media: MakeMedia, tmp_path: Path
 ) -> None:
     media = tmp_path / "in.mp4"
@@ -767,7 +769,7 @@ def test_worker_paints_with_time_to_spare_in_best_mode(
     result = run_cleanup_job(job, store, media, tmp_path, inpainter)
 
     assert result.status == "done", result.error
-    assert inpainter.calls == 8
+    assert 0 < inpainter.calls < 15
 
 
 def test_worker_wipes_fast_without_the_painter(make_media: MakeMedia, tmp_path: Path) -> None:

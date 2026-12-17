@@ -1,6 +1,5 @@
 import subprocess
 import threading
-from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 from typing import IO, Any, Protocol
@@ -9,8 +8,8 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image
 
-from app.cleanup import CleanupError, areas_of
-from app.schemas import Area, Region
+from app.cleanup import CleanupError
+from app.schemas import Area
 
 Frame = npt.NDArray[np.uint8]
 Mask = npt.NDArray[np.bool_]
@@ -25,11 +24,7 @@ class Inpainter(Protocol):
     def fill(self, image: Frame, mask: Mask) -> Frame: ...
 
 
-def _touching(a: PixelBox, b: PixelBox) -> bool:
-    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
-
-
-def _pixels(area: Area, width: int, height: int) -> PixelBox:
+def pixel_box(area: Area, width: int, height: int) -> PixelBox:
     return (
         max(0, round(area.x * width)),
         max(0, round(area.y * height)),
@@ -38,40 +33,7 @@ def _pixels(area: Area, width: int, height: int) -> PixelBox:
     )
 
 
-def pixel_groups(
-    areas: list[Area], seconds: float, width: int, height: int
-) -> list[list[PixelBox]]:
-    groups: list[list[PixelBox]] = []
-    for area in areas:
-        if not area.start <= seconds < area.end:
-            continue
-        box = _pixels(area, width, height)
-        joined = [group for group in groups if any(_touching(box, other) for other in group)]
-        merged = [box, *(other for group in joined for other in group)]
-        groups = [group for group in groups if group not in joined] + [merged]
-    return [sorted(group) for group in groups]
-
-
-def fill_frame(frame: Frame, groups: list[list[PixelBox]], inpainter: Inpainter) -> Frame:
-    height, width = frame.shape[:2]
-    result = frame.copy()
-    for group in groups:
-        left, top = min(box[0] for box in group), min(box[1] for box in group)
-        right, bottom = max(box[2] for box in group), max(box[3] for box in group)
-        margin = max(16, max(box[3] - box[1] for box in group))
-        x0, y0 = max(0, left - margin), max(0, top - margin)
-        x1, y1 = min(width, right + margin), min(height, bottom + margin)
-        mask = np.zeros((y1 - y0, x1 - x0), bool)
-        for box_left, box_top, box_right, box_bottom in group:
-            mask[
-                max(0, box_top - MASK_PAD - y0) : box_bottom + MASK_PAD - y0,
-                max(0, box_left - MASK_PAD - x0) : box_right + MASK_PAD - x0,
-            ] = True
-        result[y0:y1, x0:x1] = inpainter.fill(result[y0:y1, x0:x1], mask)
-    return result
-
-
-def _probe(video: Path) -> tuple[int, int, Fraction, float]:
+def probe_video(video: Path) -> tuple[int, int, Fraction, float]:
     result = subprocess.run(
         [
             *("ffprobe", "-v", "error", "-select_streams", "v:0"),
@@ -93,7 +55,7 @@ def _probe(video: Path) -> tuple[int, int, Fraction, float]:
         raise CleanupError("Не удалось открыть видео") from exc
 
 
-def _read_exactly(stream: IO[bytes], size: int) -> bytes:
+def read_exactly(stream: IO[bytes], size: int) -> bytes:
     chunks = []
     while size:
         chunk = stream.read(size)
@@ -102,58 +64,6 @@ def _read_exactly(stream: IO[bytes], size: int) -> bytes:
         chunks.append(chunk)
         size -= len(chunk)
     return b"".join(chunks)
-
-
-def inpaint_video(
-    video: Path,
-    regions: list[Region],
-    target: Path,
-    inpainter: Inpainter,
-    progress: Callable[[float], None],
-    ffmpeg: str = "ffmpeg",
-) -> None:
-    width, height, fps, duration = _probe(video)
-    areas = areas_of(regions)
-    total = max(1, round(duration * fps))
-    frame_size = width * height * 3
-    decoder = subprocess.Popen(
-        [
-            *(ffmpeg, "-v", "error", "-i", str(video)),
-            *("-f", "rawvideo", "-pix_fmt", "rgb24", "-"),
-        ],
-        stdout=subprocess.PIPE,
-    )
-    encoder = subprocess.Popen(
-        [
-            *(ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24"),
-            *("-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-i", str(video)),
-            *("-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", "veryfast"),
-            *("-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k"),
-            *("-movflags", "+faststart", str(target)),
-        ],
-        stdin=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    assert decoder.stdout is not None and encoder.stdin is not None
-    try:
-        index = 0
-        while len(chunk := _read_exactly(decoder.stdout, frame_size)) == frame_size:
-            frame = np.frombuffer(chunk, np.uint8).reshape(height, width, 3)
-            groups = pixel_groups(areas, float(index / fps), width, height)
-            encoder.stdin.write(
-                (fill_frame(frame, groups, inpainter) if groups else frame).tobytes()
-            )
-            index += 1
-            progress(min(index / total, 0.99))
-    finally:
-        encoder.stdin.close()
-        decoder.stdout.close()
-        decoder.wait()
-        encoder.wait()
-    if decoder.returncode != 0 or encoder.returncode != 0 or index == 0:
-        target.unlink(missing_ok=True)
-        raise CleanupError("Не удалось дорисовать видео")
-    progress(1.0)
 
 
 def pick_device() -> str:
