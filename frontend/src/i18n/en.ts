@@ -106,6 +106,9 @@ export const en: Messages = {
     connected: 'Connected account: @{{username}}',
     empty: 'No posts yet.',
     noCaption: 'No caption',
+    followers: 'Followers: {{total}}',
+    likes: 'Likes: {{total}}',
+    comments: 'Comments: {{total}}',
   },
   transcribe: {
     drop: 'Drop a video here or choose a file',
@@ -257,7 +260,8 @@ export const en: Messages = {
     instagram: {
       label: 'Instagram',
       title: 'Instagram',
-      summary: 'Shows the connected account and its latest posts.',
+      summary:
+        'Shows the connected account, its followers and the latest posts with likes and comments.',
       steps: [
         'Make a reel in "Create".',
         'Under the finished reel choose Reels or Stories, write a caption and click "Publish".',

@@ -738,6 +738,8 @@ export interface components {
       id: string
       /** Username */
       username: string
+      /** Followers Count */
+      followers_count?: number | null
     }
     /** InstagramPost */
     InstagramPost: {
@@ -754,6 +756,10 @@ export interface components {
       caption: string
       /** Image Url */
       image_url?: string | null
+      /** Likes */
+      likes?: number | null
+      /** Comments */
+      comments?: number | null
     }
     /** Job */
     Job: {

@@ -165,6 +165,8 @@ def test_lists_recent_posts_with_their_covers() -> None:
         "media_type": "VIDEO",
         "thumbnail_url": "https://cdn.example/cover.jpg",
         "media_url": "https://cdn.example/video.mp4",
+        "like_count": 9,
+        "comments_count": 2,
     }
     photo = {
         **video_post,
@@ -173,7 +175,7 @@ def test_lists_recent_posts_with_their_covers() -> None:
         "caption": "Hello",
         "media_url": "https://cdn.example/photo.jpg",
     }
-    del photo["thumbnail_url"]
+    del photo["thumbnail_url"], photo["like_count"]
     graph = FakeGraph(media=ok(data=[video_post, photo]))
 
     posts = connect(graph).posts()
@@ -182,4 +184,5 @@ def test_lists_recent_posts_with_their_covers() -> None:
         ("m1", "", "https://cdn.example/cover.jpg"),
         ("m2", "Hello", "https://cdn.example/photo.jpg"),
     ]
+    assert [(post.likes, post.comments) for post in posts] == [(9, 2), (None, 2)]
     assert graph.sent("media")[0].url.params["limit"] == "12"

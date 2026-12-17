@@ -50,6 +50,11 @@ export function InstagramPage() {
   return (
     <>
       <p className="status">{t('instagram.connected', { username: profile.account.username })}</p>
+      {typeof profile.account.followers_count === 'number' && (
+        <p className="status">
+          {t('instagram.followers', { total: profile.account.followers_count })}
+        </p>
+      )}
       {profile.posts.length === 0 && <p className="status">{t('instagram.empty')}</p>}
       <ul className="posts">
         {profile.posts.map((post) => (
@@ -73,6 +78,12 @@ export function InstagramPage() {
                   month: 'long',
                 })}
               </time>
+              {typeof post.likes === 'number' && (
+                <span className="status">{t('instagram.likes', { total: post.likes })}</span>
+              )}
+              {typeof post.comments === 'number' && (
+                <span className="status">{t('instagram.comments', { total: post.comments })}</span>
+              )}
             </a>
           </li>
         ))}

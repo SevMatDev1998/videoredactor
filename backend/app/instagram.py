@@ -47,6 +47,8 @@ class GraphPost(BaseModel):
     caption: str = ""
     thumbnail_url: str | None = None
     media_url: str | None = None
+    like_count: int | None = None
+    comments_count: int | None = None
 
 
 class GraphReply(BaseModel):
@@ -67,7 +69,9 @@ class InstagramClient:
 
     def account(self) -> InstagramAccount:
         found = self._send(
-            "GET", "me/assigned_instagram_accounts", params={"fields": "id,username"}
+            "GET",
+            "me/assigned_instagram_accounts",
+            params={"fields": "id,username,followers_count"},
         ).data
         accounts = [item for item in found if isinstance(item, InstagramAccount)]
         if not accounts:
@@ -75,7 +79,10 @@ class InstagramClient:
         return accounts[0]
 
     def posts(self) -> list[InstagramPost]:
-        fields = "id,permalink,timestamp,media_type,caption,thumbnail_url,media_url"
+        fields = (
+            "id,permalink,timestamp,media_type,caption,thumbnail_url,media_url,"
+            "like_count,comments_count"
+        )
         found = self._send(
             "GET",
             f"{self.account().id}/media",
@@ -88,6 +95,8 @@ class InstagramClient:
                 timestamp=post.timestamp,
                 caption=post.caption,
                 image_url=post.thumbnail_url if post.media_type == "VIDEO" else post.media_url,
+                likes=post.like_count,
+                comments=post.comments_count,
             )
             for post in found
             if isinstance(post, GraphPost)

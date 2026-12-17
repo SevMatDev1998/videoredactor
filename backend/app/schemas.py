@@ -94,6 +94,7 @@ class Brand(BaseModel):
 class InstagramAccount(BaseModel):
     id: str
     username: str
+    followers_count: int | None = None
 
 
 class InstagramPost(BaseModel):
@@ -102,3 +103,5 @@ class InstagramPost(BaseModel):
     timestamp: str
     caption: str = ""
     image_url: str | None = None
+    likes: int | None = None
+    comments: int | None = None
