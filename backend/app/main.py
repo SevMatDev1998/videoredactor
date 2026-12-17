@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.types import Scope
 
+from app.analytics import GoogleAnalytics, service_account_token
 from app.api import build_router
 from app.auth import LOGIN_REQUIRED_MESSAGE, SESSION_COOKIE, is_allowed
 from app.brand import BrandStore
@@ -33,6 +34,7 @@ from app.youtube import Downloader, YtDlpDownloader
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 TRANSLATION_TIMEOUT_SECONDS = 300
 INSTAGRAM_TIMEOUT_SECONDS = 60
+ANALYTICS_TIMEOUT_SECONDS = 30
 JOBS_DIR = "jobs"
 
 
@@ -69,6 +71,18 @@ def default_publisher(settings: Settings) -> Publisher | None:
     if not token:
         return None
     return InstagramClient(token, httpx.Client(timeout=INSTAGRAM_TIMEOUT_SECONDS))
+
+
+def default_analytics(settings: Settings) -> GoogleAnalytics | None:
+    key = settings.ga_key.get_secret_value().strip()
+    if not key or not settings.ga_property_id:
+        return None
+    return GoogleAnalytics(
+        settings.ga_property_id,
+        settings.ga_site,
+        service_account_token(key),
+        httpx.Client(timeout=ANALYTICS_TIMEOUT_SECONDS),
+    )
 
 
 def fail_interrupted(store: JobStore, project: EditorProject) -> None:
@@ -118,6 +132,7 @@ def create_app(
     publisher: Publisher | None = None,
     project: EditorProject | None = None,
     brands: BrandStore | None = None,
+    analytics: GoogleAnalytics | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     jobs_dir = settings.work_dir / JOBS_DIR
@@ -198,7 +213,16 @@ def create_app(
     )
     app.include_router(
         build_router(
-            settings, store, queue, can_diarize, speaker, project, brands, session_key, publishing
+            settings,
+            store,
+            queue,
+            can_diarize,
+            speaker,
+            project,
+            brands,
+            session_key,
+            publishing,
+            analytics or default_analytics(settings),
         )
     )
     if settings.frontend_dist and settings.frontend_dist.is_dir():

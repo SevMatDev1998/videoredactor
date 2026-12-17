@@ -9,6 +9,7 @@ import {
   type JobOptions,
   type TextReader,
 } from './api/client'
+import { AnalyticsPage } from './components/AnalyticsPage'
 import { ClipMaker } from './components/ClipMaker'
 import { VoiceoverMaker } from './components/VoiceoverMaker'
 import { JobResult } from './components/JobResult'
@@ -25,7 +26,7 @@ import { VideoEditor } from './components/VideoEditor'
 import { VideoToAudio } from './components/VideoToAudio'
 import { YoutubeDownloader } from './components/YoutubeDownloader'
 import { useLaunch } from './hooks/useLaunch'
-import { EDITOR, INSTAGRAM, PAGES, TOOLS, type PageId } from './pages'
+import { ANALYTICS, EDITOR, INSTAGRAM, PAGES, TOOLS, type PageId } from './pages'
 import './App.css'
 import { useTranslation } from 'react-i18next'
 
@@ -159,6 +160,7 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
       />
     ),
     instagram: page.id === INSTAGRAM.id ? <InstagramPage /> : null,
+    analytics: page.id === ANALYTICS.id ? <AnalyticsPage /> : null,
   }
 
   return (

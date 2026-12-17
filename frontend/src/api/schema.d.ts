@@ -362,6 +362,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/analytics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Site Stats */
+    get: operations['site_stats_api_analytics_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/instagram': {
     parameters: {
       query?: never
@@ -905,6 +922,42 @@ export interface components {
       speaker?: number | null
       /** Translation */
       translation?: string | null
+    }
+    /** SiteCount */
+    SiteCount: {
+      /** Name */
+      name: string
+      /** Total */
+      total: number
+    }
+    /** SiteStats */
+    SiteStats: {
+      /** Site */
+      site: string
+      /** Time Zone */
+      time_zone: string
+      /** Online */
+      online: number
+      today: components['schemas']['SiteTotals']
+      week: components['schemas']['SiteTotals']
+      previous_week: components['schemas']['SiteTotals']
+      /** Days */
+      days: components['schemas']['SiteCount'][]
+      /** Pages */
+      pages: components['schemas']['SiteCount'][]
+      /** Sources */
+      sources: components['schemas']['SiteCount'][]
+      /** Countries */
+      countries: components['schemas']['SiteCount'][]
+    }
+    /** SiteTotals */
+    SiteTotals: {
+      /** Users */
+      users: number
+      /** Sessions */
+      sessions: number
+      /** Views */
+      views: number
     }
     /** ValidationError */
     ValidationError: {
@@ -1539,6 +1592,26 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  site_stats_api_analytics_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SiteStats'] | null
         }
       }
     }

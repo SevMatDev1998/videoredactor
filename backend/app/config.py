@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     session_key: SecretStr = SecretStr("")
     clear_work_dir: bool = True
     instagram_token: SecretStr = SecretStr("")
+    ga_key: SecretStr = SecretStr("")
+    ga_property_id: str = ""
+    ga_site: str = ""
 
     @property
     def max_upload_bytes(self) -> int:

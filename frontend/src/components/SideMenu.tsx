@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { EDITOR, INSTAGRAM, TOOLS, type Page } from '../pages'
+import { ANALYTICS, EDITOR, INSTAGRAM, TOOLS, type Page } from '../pages'
 import { Icon, type IconName } from './Icon'
 import { UiLanguageSwitch } from './UiLanguageSwitch'
 
@@ -10,7 +10,7 @@ interface Props {
 }
 
 interface Section {
-  name: 'create' | 'tools' | 'instagram'
+  name: 'create' | 'tools' | 'instagram' | 'analytics'
   icon: IconName
   pages: Page[]
 }
@@ -19,6 +19,7 @@ const SECTIONS: Section[] = [
   { name: 'create', icon: 'plus', pages: [EDITOR] },
   { name: 'tools', icon: 'tools', pages: TOOLS },
   { name: 'instagram', icon: 'camera', pages: [INSTAGRAM] },
+  { name: 'analytics', icon: 'chart', pages: [ANALYTICS] },
 ]
 
 export function SideMenu({ page, onLogOut }: Props) {

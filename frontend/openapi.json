@@ -686,6 +686,32 @@
         }
       }
     },
+    "/api/analytics": {
+      "get": {
+        "summary": "Site Stats",
+        "operationId": "site_stats_api_analytics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SiteStats"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Site Stats Api Analytics Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/instagram": {
       "get": {
         "summary": "Instagram Account",
@@ -2061,6 +2087,114 @@
           "text"
         ],
         "title": "Segment"
+      },
+      "SiteCount": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "total"
+        ],
+        "title": "SiteCount"
+      },
+      "SiteStats": {
+        "properties": {
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
+          "online": {
+            "type": "integer",
+            "title": "Online"
+          },
+          "today": {
+            "$ref": "#/components/schemas/SiteTotals"
+          },
+          "week": {
+            "$ref": "#/components/schemas/SiteTotals"
+          },
+          "previous_week": {
+            "$ref": "#/components/schemas/SiteTotals"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCount"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCount"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCount"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCount"
+            },
+            "type": "array",
+            "title": "Countries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site",
+          "time_zone",
+          "online",
+          "today",
+          "week",
+          "previous_week",
+          "days",
+          "pages",
+          "sources",
+          "countries"
+        ],
+        "title": "SiteStats"
+      },
+      "SiteTotals": {
+        "properties": {
+          "users": {
+            "type": "integer",
+            "title": "Users"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "views": {
+            "type": "integer",
+            "title": "Views"
+          }
+        },
+        "type": "object",
+        "required": [
+          "users",
+          "sessions",
+          "views"
+        ],
+        "title": "SiteTotals"
       },
       "ValidationError": {
         "properties": {

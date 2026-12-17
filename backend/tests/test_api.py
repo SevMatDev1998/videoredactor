@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analytics import GoogleAnalytics
 from app.cleanup import probe_duration
 from app.config import Settings
 from app.diarization import SpeakerTurn
@@ -45,6 +46,7 @@ def make_client(
     inpainter: GrayInpainter | None = None,
     store: JobStore | None = None,
     publisher: FakePublisher | None = None,
+    analytics: GoogleAnalytics | None = None,
     **overrides: Any,
 ) -> TestClient:
     settings = Settings(_env_file=None, work_dir=tmp_path / "work", **overrides)  # type: ignore[call-arg]
@@ -59,6 +61,7 @@ def make_client(
         inpainter or GrayInpainter(),
         store=store,
         publisher=publisher,
+        analytics=analytics,
     )
     return TestClient(app)
 

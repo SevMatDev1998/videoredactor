@@ -80,6 +80,7 @@ jobs = modal.Dict.from_name("videotranslator-jobs", create_if_missing=True)
 calls = modal.Dict.from_name("videotranslator-calls", create_if_missing=True)
 secret = modal.Secret.from_name("videotranslator")
 instagram = modal.Secret.from_name("videotranslator-instagram")
+analytics = modal.Secret.from_name("videotranslator-analytics")
 
 
 def start_ollama() -> subprocess.Popen[bytes]:
@@ -156,7 +157,7 @@ def render_voice_sample(text: str, voice: Voice, target: str) -> None:
     data.commit()
 
 
-@app.function(volumes={str(DATA): data}, secrets=[secret, instagram], timeout=900)
+@app.function(volumes={str(DATA): data}, secrets=[secret, instagram, analytics], timeout=900)
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
 def web() -> object:

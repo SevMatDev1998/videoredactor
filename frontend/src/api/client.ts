@@ -267,6 +267,12 @@ export async function getInstagramPosts(): Promise<InstagramPost[]> {
   return (await (await request('/api/instagram/posts')).json()) as InstagramPost[]
 }
 
+export type SiteStats = components['schemas']['SiteStats']
+
+export async function getSiteStats(): Promise<SiteStats | null> {
+  return (await (await request('/api/analytics')).json()) as SiteStats | null
+}
+
 export function publishVideo(
   source: Job,
   target: PublishTarget,

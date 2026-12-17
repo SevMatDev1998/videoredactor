@@ -207,6 +207,9 @@ npm run gen:api
 | `VT_TEXT_READERS` | `["vision","rapid"]` на Mac, `["rapid"]` на других системах | включенные способы поиска текста, первый используется по умолчанию. На проде `["rapid"]`, Apple Vision там нет |
 | `VT_LOGIN`, `VT_PASSWORD` | пусто | логин и пароль для страницы входа. Когда `VT_LOGIN` задан, все запросы к `/api` кроме `/api/health`, `/api/login` и `/api/logout` без cookie входа получают 401 "Нужно войти". Пока `VT_LOGIN` пустой, API открыт |
 | `VT_SESSION_KEY` | пусто | ключ, которым подписывается cookie входа. Если пустой, ключ создается заново при каждом запуске и всем приходится входить снова |
+| `VT_GA_KEY` | пусто | JSON ключа сервисного аккаунта Google одной строкой, в `.env` в одинарных кавычках. Включает раздел "Аналитика" |
+| `VT_GA_PROPERTY_ID` | пусто | числовой Property ID в Google Analytics. Аккаунту из ключа нужна роль Viewer |
+| `VT_GA_SITE` | пусто | имя сайта, которое показывается в разделе "Аналитика" |
 | `VT_CLEAR_WORK_DIR` | `true` | очищать `VT_WORK_DIR` при запуске (текущий ролик редактора и бренд остаются). На Modal `false`, там старые файлы удаляются раз в сутки через 3 дня |
 | `VT_TTS_MODEL` | `models/kokoro/kokoro-v1.0.onnx` | модель озвучки |
 | `VT_TTS_VOICES` | `models/kokoro/voices-v1.0.bin` | голоса для озвучки |
@@ -239,6 +242,7 @@ npm run gen:api
 | `POST` | `/api/login` | form: `login`, `password`. 204 и cookie `vt_session` (HttpOnly), если пара совпала с `VT_LOGIN` и `VT_PASSWORD`, иначе 401, или 503, если вход не настроен |
 | `POST` | `/api/logout` | 204, удаляет cookie входа |
 | `POST` | `/api/downloads` | form: `url` (только youtube.com, youtu.be и instagram.com, иначе 422), `mode` (`video` по умолчанию или `audio`). Ответ 202 с задачей вида `download` |
+| `GET` | `/api/analytics` | цифры сайта из Google Analytics за 7 дней или `null`, если ключ не задан |
 | `GET` | `/api/instagram` | подключенный аккаунт Instagram или `null`, если токен не задан |
 | `POST` | `/api/jobs/{id}/publish` | multipart: `target` (`reels` или `stories`) и необязательная `caption` (до 2200 символов, только для Reels). Ответ 202 с задачей вида `publish`, ссылка на пост появится в `post_url` |
 | `POST` | `/api/voiceovers` | multipart: `image`, `text`, необязательные `music` и `music_volume` (0-1, по умолчанию 0.15), `music_start` и `music_end` (кусок трека в секундах) и `voice` (`kokoro-female` по умолчанию, `kokoro-male`, `chatterbox-female`, `chatterbox-male`). Ответ 202 с задачей вида `voiceover` |
@@ -275,7 +279,7 @@ cd backend
 .venv/bin/modal run modal_app.py::download_models
 ```
 
-Токен Instagram лежит в отдельном secret `videotranslator-instagram` (`VT_INSTAGRAM_TOKEN`). Если публикация не нужна, создай его с пустым значением.
+Токен Instagram лежит в отдельном secret `videotranslator-instagram` (`VT_INSTAGRAM_TOKEN`). Если публикация не нужна, создай его с пустым значением. Так же в `videotranslator-analytics` лежат `VT_GA_KEY`, `VT_GA_PROPERTY_ID` и `VT_GA_SITE`.
 
 `download_models` скачивает в Volume моделей Kokoro, LaMa, `translategemma:12b`, Whisper, pyannote и Chatterbox.
 

@@ -105,3 +105,27 @@ class InstagramPost(BaseModel):
     image_url: str | None = None
     likes: int | None = None
     comments: int | None = None
+
+
+class SiteTotals(BaseModel):
+    users: int
+    sessions: int
+    views: int
+
+
+class SiteCount(BaseModel):
+    name: str
+    total: int
+
+
+class SiteStats(BaseModel):
+    site: str
+    time_zone: str
+    online: int
+    today: SiteTotals
+    week: SiteTotals
+    previous_week: SiteTotals
+    days: list[SiteCount]
+    pages: list[SiteCount]
+    sources: list[SiteCount]
+    countries: list[SiteCount]

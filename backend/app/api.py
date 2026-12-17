@@ -13,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import TypeAdapter, ValidationError
 
+from app.analytics import AnalyticsError, GoogleAnalytics
 from app.auth import clear_session, set_session
 from app.brand import BrandStore
 from app.cleanup import CleanupError, probe_duration
@@ -37,6 +38,7 @@ from app.schemas import (
     Language,
     PublishTarget,
     Region,
+    SiteStats,
     TargetLanguage,
     TextReader,
     Voice,
@@ -107,6 +109,7 @@ def build_router(
     brands: BrandStore,
     session_key: str = "",
     publishing: PublishQueue | None = None,
+    analytics: GoogleAnalytics | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     sample_lock = threading.Lock()
@@ -527,6 +530,13 @@ def build_router(
         return FileResponse(
             output, media_type=media_type, filename=output_filename(job, output.suffix)
         )
+
+    @router.get("/analytics")
+    def site_stats() -> SiteStats | None:
+        try:
+            return analytics.stats() if analytics else None
+        except AnalyticsError as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
 
     @router.get("/instagram")
     def instagram_account() -> InstagramAccount | None:

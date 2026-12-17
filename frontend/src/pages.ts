@@ -8,6 +8,7 @@ export type PageId =
   | 'youtube'
   | 'cleanup'
   | 'instagram'
+  | 'analytics'
 
 export interface Page {
   id: PageId
@@ -28,5 +29,6 @@ const TOOL_IDS: PageId[] = [
 
 export const EDITOR = toPage('editor')
 export const INSTAGRAM = toPage('instagram')
+export const ANALYTICS = toPage('analytics')
 export const TOOLS = TOOL_IDS.map(toPage)
-export const PAGES: Page[] = [EDITOR, ...TOOLS, INSTAGRAM]
+export const PAGES: Page[] = [EDITOR, ...TOOLS, INSTAGRAM, ANALYTICS]

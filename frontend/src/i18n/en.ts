@@ -8,6 +8,7 @@ export const en: Messages = {
     howTo: 'How to use',
     create: 'Create',
     tools: 'Tools',
+    analytics: 'Analytics',
     instagram: 'Instagram',
   },
   login: {
@@ -99,6 +100,26 @@ export const en: Messages = {
     done: 'Published',
     open: 'Open on Instagram',
     again: 'Publish again',
+  },
+  analytics: {
+    loading: 'Loading numbers...',
+    missing:
+      'Google Analytics is not connected. Add VT_GA_KEY and VT_GA_PROPERTY_ID to the server settings.',
+    online: 'On the site now',
+    halfHour: 'In the last 30 minutes',
+    today: 'Visitors today',
+    todayNote: 'The day is not over yet',
+    users: 'Visitors in 7 days',
+    sessions: 'Visits in 7 days',
+    views: 'Views in 7 days',
+    before: 'The week before: {{total}}',
+    byDay: 'Visitors by day',
+    pages: 'What they view',
+    sources: 'Where they come from',
+    countries: 'Countries',
+    direct: 'Direct',
+    empty: 'No data yet',
+    zone: 'Days follow the site time zone: {{zone}}. The 7 days do not include today.',
   },
   instagram: {
     loading: 'Loading posts...',
@@ -257,6 +278,15 @@ export const en: Messages = {
       'Voices are English only for now: to replace the voice, choose English subtitles or "Same as video" for an English video.',
   },
   pages: {
+    analytics: {
+      label: 'Analytics',
+      title: 'Site analytics',
+      summary: 'Shows visits to the site from Google Analytics.',
+      steps: [
+        'Open this section and the numbers load by themselves.',
+        'Refresh the page to update them.',
+      ],
+    },
     instagram: {
       label: 'Instagram',
       title: 'Instagram',
