@@ -280,9 +280,18 @@ def render_clip(
     ffmpeg: str,
     music: Music | None = None,
     voice: Path | None = None,
+    brand: Path | None = None,
 ) -> None:
     sound = 1 if voice else 0
-    graph = [f"{BACKGROUND_FILTER},ass={subtitles.name}[v]"]
+    captioned = f"{BACKGROUND_FILTER},ass={subtitles.name}"
+    graph = [f"{captioned}[v]"]
+    if brand:
+        layer = sound + (2 if music else 1)
+        graph = [
+            f"{captioned}[base]",
+            f"[{layer}:v]scale={WIDTH}:{HEIGHT}[brand]",
+            "[base][brand]overlay=0:0[v]",
+        ]
     if music:
         graph.append(_audio_graph(f"[{sound}:a:0]", sound + 1, music, duration))
     try:
@@ -298,6 +307,7 @@ def render_clip(
                 str(media.resolve()),
                 *(["-i", str(voice.resolve())] if voice else []),
                 *_music_input(music),
+                *(["-i", str(brand.resolve())] if brand else []),
                 "-filter_complex",
                 ";".join(graph),
                 "-map",

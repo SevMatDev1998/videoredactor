@@ -105,6 +105,10 @@ def output_path(work_dir: Path, job: Job) -> Path:
     return work_dir / f"{job.id}{suffix}"
 
 
+def brand_path(work_dir: Path, job: Job) -> Path:
+    return work_dir / f"{job.id}.brand.png"
+
+
 class JobStore:
     def __init__(self, table: JobTable | None = None) -> None:
         self._jobs: JobTable = {} if table is None else table
@@ -135,6 +139,7 @@ class JobStore:
         music_name: str | None = None,
         music_start: float | None = None,
         music_end: float | None = None,
+        branded: bool = False,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -164,6 +169,7 @@ class JobStore:
             music_name=music_name,
             music_start=music_start,
             music_end=music_end,
+            branded=branded,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -507,6 +513,7 @@ class JobRunner:
                 self._render_ffmpeg,
                 music,
                 voice,
+                brand_path(self._work_dir, job) if job.branded else None,
             )
         finally:
             for leftover in (piece, voice_track, subtitles):

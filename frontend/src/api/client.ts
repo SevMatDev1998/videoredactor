@@ -198,6 +198,7 @@ export function createEdit(
   end: number,
   options: EditOptions,
   music: MusicChoice | null,
+  brand: File | null = null,
 ): Promise<Job> {
   const body = new FormData()
   body.append('source_job', source.id)
@@ -210,7 +211,31 @@ export function createEdit(
   if (options.voice) body.append('voice', options.voice)
   if (options.text) body.append('text', options.text)
   appendMusic(body, music)
+  if (brand) body.append('brand', brand)
   return requestJob('/api/edits', { method: 'POST', body })
+}
+
+export type Brand = components['schemas']['Brand']
+
+export async function getBrand(): Promise<Brand | null> {
+  return (await (await request('/api/brand')).json()) as Brand | null
+}
+
+export async function getBrandLogo(name: string): Promise<File> {
+  const response = await request('/api/brand/logo')
+  return new File([await response.arrayBuffer()], name, {
+    type: response.headers.get('Content-Type') ?? 'image/png',
+  })
+}
+
+export async function saveBrand(brand: Omit<Brand, 'logo_name'>, logo: File | null): Promise<void> {
+  const body = new FormData()
+  body.append('name', brand.name)
+  body.append('place', brand.place)
+  body.append('size', String(brand.size))
+  body.append('opacity', String(brand.opacity))
+  if (logo) body.append('logo', logo)
+  await request('/api/brand', { method: 'POST', body })
 }
 
 export async function getCurrentEdit(): Promise<Job | null> {

@@ -5,6 +5,12 @@ import { findOpenedJob, renderPage } from '../test/router'
 import { TEXT_READERS, jsonResponse, makeJob, stubFetch } from '../test/fakes'
 import { VideoEditor } from './VideoEditor'
 
+vi.mock('../brand', () => ({
+  loadBrandFont: async () => undefined,
+  paintBrand: () => undefined,
+  renderBrand: async () => new File(['layer'], 'brand.png', { type: 'image/png' }),
+}))
+
 const URL_TEXT = 'https://youtu.be/jNQXAC9IVRw'
 
 const downloaded = makeJob({
@@ -184,6 +190,7 @@ test('opens the saved reel with all its settings', async () => {
   })
   const answers: Record<string, Response> = {
     '/api/editor': jsonResponse(saved),
+    '/api/brand': jsonResponse(null),
     '/api/jobs/yt1': jsonResponse(downloaded),
     '/api/jobs/edit1/music': new Response('music', { headers: { 'Content-Type': 'audio/mp4' } }),
     '/api/edits': jsonResponse(edit({ id: 'edit2' }), 202),
@@ -244,4 +251,92 @@ test('takes a video file instead of a link', async () => {
   expect(url).toBe('/api/sources')
   const body = init?.body as FormData
   expect((body.get('video') as File).name).toBe('IMG_1769.MOV')
+})
+
+const savedBrand = {
+  name: 'maxuplife',
+  place: 'top',
+  size: 0.15,
+  opacity: 0.9,
+  logo_name: 'logo.png',
+}
+
+function serveSavedReel(brand: typeof savedBrand | null, branded = false) {
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10 }))
+  const reel = edit({ status: 'done', source_job: 'yt1', clip_start: 0, clip_end: 8, branded })
+  const answers: Record<string, Response> = {
+    '/api/editor': jsonResponse(reel),
+    '/api/jobs/yt1': jsonResponse(downloaded),
+    '/api/brand': jsonResponse(brand),
+    '/api/brand/logo': new Response('logo', { headers: { 'Content-Type': 'image/png' } }),
+    '/api/edits': jsonResponse(edit({ id: 'edit2' }), 202),
+  }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    void init
+    const answer = answers[url]
+    if (!answer) throw new Error(url)
+    return answer.clone()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  return (target: string) =>
+    fetchMock.mock.calls
+      .filter(([url, init]) => url === target && init)
+      .map(([, init]) => init?.body as FormData)
+}
+
+test('saves the logo and the name and puts them on the reel', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(null)
+  await screen.findByText('Me at the zoo')
+  await user.type(screen.getByLabelText('Имя'), 'maxuplife')
+  await user.upload(
+    screen.getByLabelText('Загрузить логотип'),
+    new File(['logo'], 'mine.png', { type: 'image/png' }),
+  )
+  await user.selectOptions(await screen.findByLabelText('Место'), 'top-left')
+  expect(screen.getByRole('img', { name: 'Как это будет в ролике' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const [saved] = sentTo('/api/brand')
+  expect(saved?.get('name')).toBe('maxuplife')
+  expect(saved?.get('place')).toBe('top-left')
+  expect(saved?.get('logo')).toHaveProperty('name', 'mine.png')
+  expect(sentTo('/api/edits')[0]?.get('brand')).toHaveProperty('name', 'brand.png')
+})
+
+test('adds the saved brand without saving it again', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(savedBrand, true)
+  await screen.findByText('Me at the zoo')
+  expect(await screen.findByLabelText('Имя')).toHaveValue('maxuplife')
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  expect(sentTo('/api/brand')).toEqual([])
+  expect(sentTo('/api/edits')[0]?.has('brand')).toBe(true)
+})
+
+test('leaves the brand out when it is turned off', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(savedBrand, true)
+  await screen.findByText('Me at the zoo')
+  await user.click(await screen.findByLabelText('Показывать в ролике'))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  expect(sentTo('/api/edits')[0]?.has('brand')).toBe(false)
+})
+
+test('explains a logo that cannot be opened', async () => {
+  const user = userEvent.setup()
+  serveSavedReel(null)
+  await screen.findByText('Me at the zoo')
+  vi.stubGlobal('createImageBitmap', async () => {
+    throw new Error('broken')
+  })
+  const broken = new File(['?'], 'mine.png', { type: 'image/png' })
+  await user.upload(screen.getByLabelText('Загрузить логотип'), broken)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось открыть логотип')
 })

@@ -207,7 +207,7 @@ npm run gen:api
 | `VT_TEXT_READERS` | `["vision","rapid"]` на Mac, `["rapid"]` на других системах | включенные способы поиска текста, первый используется по умолчанию. На проде `["rapid"]`, Apple Vision там нет |
 | `VT_LOGIN`, `VT_PASSWORD` | пусто | логин и пароль для страницы входа. Когда `VT_LOGIN` задан, все запросы к `/api` кроме `/api/health`, `/api/login` и `/api/logout` без cookie входа получают 401 "Нужно войти". Пока `VT_LOGIN` пустой, API открыт |
 | `VT_SESSION_KEY` | пусто | ключ, которым подписывается cookie входа. Если пустой, ключ создается заново при каждом запуске и всем приходится входить снова |
-| `VT_CLEAR_WORK_DIR` | `true` | очищать `VT_WORK_DIR` при запуске (текущий ролик редактора остается). На Modal `false`, там старые файлы удаляются раз в сутки через 3 дня |
+| `VT_CLEAR_WORK_DIR` | `true` | очищать `VT_WORK_DIR` при запуске (текущий ролик редактора и бренд остаются). На Modal `false`, там старые файлы удаляются раз в сутки через 3 дня |
 | `VT_TTS_MODEL` | `models/kokoro/kokoro-v1.0.onnx` | модель озвучки |
 | `VT_TTS_VOICES` | `models/kokoro/voices-v1.0.bin` | голоса для озвучки |
 | `VT_VOICE_CACHE_DIR` | `models/voices` | образцы голосов и эталонные записи для Chatterbox |
@@ -228,11 +228,14 @@ npm run gen:api
 | `POST` | `/api/cleanups/scan` | multipart: `video`, необязательные `reader` (`vision` или `rapid`, по умолчанию первый из `VT_TEXT_READERS`, выключенный способ получает 422) и `mode` (`quality` по умолчанию, `fast` или `best`, при `best` кадры просматриваются 4 раза в секунду). Ответ 202 с задачей вида `scan`, когда она готова, в `regions` лежат найденные места (`kind` text или logo, `x`, `y`, `w`, `h` в долях кадра, `start`, `end`, `text`) |
 | `POST` | `/api/cleanups` | form: `source_job` (id задачи `scan`), `regions` (JSON-массив мест из нее), `mode` (`quality` по умолчанию, `fast` или `best`). Ответ 202 с задачей вида `cleanup` |
 | `POST` | `/api/sources` | multipart: `video` (mp4, mov, mkv, webm, avi). Готовит свой файл для редактора, ответ 202 с задачей вида `download`, ее id подходит как `source_job` |
-| `POST` | `/api/edits` | multipart: `source_job` (id скачанного видео), `start`, `end`, необязательные `translate_to`, `clean` (true/false), `clean_mode` (`quality`, `fast` или `best`), `reader` (как у `/api/cleanups/scan`), `voice` (только с английскими субтитрами, иначе 422), `text` (свой английский текст вместо речи из видео, `translate_to` тогда не учитывается, а голос по умолчанию `kokoro-female`; текст не на латинице получает 422), `music`, `music_volume`, `music_start` и `music_end`. Ответ 202 с задачей вида `edit` |
+| `POST` | `/api/edits` | multipart: `source_job` (id скачанного видео), `start`, `end`, необязательные `translate_to`, `clean` (true/false), `clean_mode` (`quality`, `fast` или `best`), `reader` (как у `/api/cleanups/scan`), `voice` (только с английскими субтитрами, иначе 422), `text` (свой английский текст вместо речи из видео, `translate_to` тогда не учитывается, а голос по умолчанию `kokoro-female`; текст не на латинице получает 422), `music`, `music_volume`, `music_start` и `music_end`, `brand` (прозрачный PNG 1080x1920, ложится поверх всего ролика). Ответ 202 с задачей вида `edit` |
 | `GET` | `/api/instagram/posts` | последние 12 публикаций подключенного аккаунта или пустой список |
 | `GET` | `/api/editor` | текущий ролик редактора: последняя задача вида `edit` или `null` |
 | `POST` | `/api/editor/new` | удалить текущий ролик, его исходник и рабочие файлы. Ответ 204, или 409, пока ролик делается или публикуется |
 | `GET` | `/api/jobs/{id}/music` | музыка, с которой сделан ролик редактора |
+| `GET` | `/api/brand` | сохраненный бренд (`name`, `place`, `size`, `opacity`, `logo_name`) или `null` |
+| `POST` | `/api/brand` | multipart: `name` (до 40 символов), `place` (`top-left`, `top`, `top-right`, `bottom-left`, `bottom`, `bottom-right`), `size` (0.08-0.25 ширины кадра), `opacity` (0.2-1) и `logo` (jpg, png, webp). Заменяет бренд целиком, без `logo` старый логотип удаляется |
+| `GET` | `/api/brand/logo` | файл логотипа |
 | `POST` | `/api/login` | form: `login`, `password`. 204 и cookie `vt_session` (HttpOnly), если пара совпала с `VT_LOGIN` и `VT_PASSWORD`, иначе 401, или 503, если вход не настроен |
 | `POST` | `/api/logout` | 204, удаляет cookie входа |
 | `POST` | `/api/downloads` | form: `url` (только youtube.com, youtu.be и instagram.com, иначе 422), `mode` (`video` по умолчанию или `audio`). Ответ 202 с задачей вида `download` |

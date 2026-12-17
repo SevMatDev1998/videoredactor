@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Language = Literal["auto", "ru", "hy", "en"]
 JobStatus = Literal["queued", "processing", "done", "failed"]
@@ -12,6 +12,10 @@ PublishTarget = Literal["reels", "stories"]
 DownloadMode = Literal["video", "audio"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
+BrandPlace = Literal["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"]
+BrandName = Annotated[str, Field(max_length=40)]
+BrandSize = Annotated[float, Field(ge=0.08, le=0.25)]
+BrandOpacity = Annotated[float, Field(ge=0.2, le=1)]
 Voice = Literal[
     "kokoro-female",
     "kokoro-male",
@@ -76,6 +80,15 @@ class Job(BaseModel):
     music_name: str | None = None
     music_start: float | None = None
     music_end: float | None = None
+    branded: bool = False
+
+
+class Brand(BaseModel):
+    name: BrandName = ""
+    place: BrandPlace = "bottom"
+    size: BrandSize = 0.15
+    opacity: BrandOpacity = 0.9
+    logo_name: str | None = None
 
 
 class InstagramAccount(BaseModel):

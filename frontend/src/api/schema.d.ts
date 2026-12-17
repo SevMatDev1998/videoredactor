@@ -242,6 +242,41 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/brand': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Brand */
+    get: operations['get_brand_api_brand_get']
+    put?: never
+    /** Save Brand */
+    post: operations['save_brand_api_brand_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/brand/logo': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Download Logo */
+    get: operations['download_logo_api_brand_logo_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/jobs/{job_id}/music': {
     parameters: {
       query?: never
@@ -515,6 +550,8 @@ export interface components {
       music_start: number
       /** Music End */
       music_end?: number | null
+      /** Brand */
+      brand?: string | null
     }
     /** Body_create_job_api_jobs_post */
     Body_create_job_api_jobs_post: {
@@ -622,6 +659,32 @@ export interface components {
        */
       caption: string
     }
+    /** Body_save_brand_api_brand_post */
+    Body_save_brand_api_brand_post: {
+      /**
+       * Name
+       * @default
+       */
+      name: string
+      /**
+       * Place
+       * @default bottom
+       * @enum {string}
+       */
+      place: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
+      /**
+       * Size
+       * @default 0.15
+       */
+      size: number
+      /**
+       * Opacity
+       * @default 0.9
+       */
+      opacity: number
+      /** Logo */
+      logo?: string | null
+    }
     /** Body_scan_for_cleanup_api_cleanups_scan_post */
     Body_scan_for_cleanup_api_cleanups_scan_post: {
       /**
@@ -637,6 +700,32 @@ export interface components {
       mode: 'fast' | 'quality' | 'best'
       /** Reader */
       reader?: ('vision' | 'rapid') | null
+    }
+    /** Brand */
+    Brand: {
+      /**
+       * Name
+       * @default
+       */
+      name: string
+      /**
+       * Place
+       * @default bottom
+       * @enum {string}
+       */
+      place: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
+      /**
+       * Size
+       * @default 0.15
+       */
+      size: number
+      /**
+       * Opacity
+       * @default 0.9
+       */
+      opacity: number
+      /** Logo Name */
+      logo_name?: string | null
     }
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -762,6 +851,11 @@ export interface components {
       music_start?: number | null
       /** Music End */
       music_end?: number | null
+      /**
+       * Branded
+       * @default false
+       */
+      branded: boolean
     }
     /** Region */
     Region: {
@@ -1214,6 +1308,77 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  get_brand_api_brand_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Brand'] | null
+        }
+      }
+    }
+  }
+  save_brand_api_brand_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_save_brand_api_brand_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Brand']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  download_logo_api_brand_logo_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
         headers: {
           [name: string]: unknown
         }

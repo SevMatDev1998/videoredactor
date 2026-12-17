@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import modal
 
+from app.brand import BrandStore
 from app.config import Settings
 from app.editor import EditorProject
 from app.jobs import JobRunner, JobStore
@@ -171,7 +172,10 @@ def web() -> object:
     project = EditorProject(
         settings.work_dir, lambda: retry(data.reload), lambda: retry(data.commit)
     )
-    return create_app(settings, speaker=speaker, store=store, queue=queue, project=project)
+    brands = BrandStore(settings.work_dir, lambda: retry(data.reload), lambda: retry(data.commit))
+    return create_app(
+        settings, speaker=speaker, store=store, queue=queue, project=project, brands=brands
+    )
 
 
 @app.function(volumes={str(DATA): data}, schedule=modal.Cron("0 4 * * *"))
@@ -179,8 +183,12 @@ def remove_old_files() -> int:
     data.reload()
     work_dir = Settings().work_dir
     work_dir.mkdir(parents=True, exist_ok=True)
+    project, brands = EditorProject(work_dir), BrandStore(work_dir)
     removed = remove_older_than(
-        work_dir, MAX_AGE_SECONDS, time.time(), EditorProject(work_dir).owns
+        work_dir,
+        MAX_AGE_SECONDS,
+        time.time(),
+        lambda path: project.owns(path) or brands.owns(path),
     )
     data.commit()
     return removed

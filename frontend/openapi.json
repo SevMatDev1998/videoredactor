@@ -435,6 +435,78 @@
         }
       }
     },
+    "/api/brand": {
+      "get": {
+        "summary": "Get Brand",
+        "operationId": "get_brand_api_brand_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Brand"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Brand Api Brand Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save Brand",
+        "operationId": "save_brand_api_brand_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_brand_api_brand_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brand/logo": {
+      "get": {
+        "summary": "Download Logo",
+        "operationId": "download_logo_api_brand_logo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/music": {
       "get": {
         "summary": "Download Music",
@@ -1086,6 +1158,19 @@
               }
             ],
             "title": "Music End"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
           }
         },
         "type": "object",
@@ -1313,6 +1398,58 @@
         ],
         "title": "Body_publish_api_jobs__job_id__publish_post"
       },
+      "Body_save_brand_api_brand_post": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Name",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top",
+              "top-right",
+              "bottom-left",
+              "bottom",
+              "bottom-right"
+            ],
+            "title": "Place",
+            "default": "bottom"
+          },
+          "size": {
+            "type": "number",
+            "maximum": 0.25,
+            "minimum": 0.08,
+            "title": "Size",
+            "default": 0.15
+          },
+          "opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.2,
+            "title": "Opacity",
+            "default": 0.9
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          }
+        },
+        "type": "object",
+        "title": "Body_save_brand_api_brand_post"
+      },
       "Body_scan_for_cleanup_api_cleanups_scan_post": {
         "properties": {
           "video": {
@@ -1352,6 +1489,56 @@
           "video"
         ],
         "title": "Body_scan_for_cleanup_api_cleanups_scan_post"
+      },
+      "Brand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Name",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top",
+              "top-right",
+              "bottom-left",
+              "bottom",
+              "bottom-right"
+            ],
+            "title": "Place",
+            "default": "bottom"
+          },
+          "size": {
+            "type": "number",
+            "maximum": 0.25,
+            "minimum": 0.08,
+            "title": "Size",
+            "default": 0.15
+          },
+          "opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.2,
+            "title": "Opacity",
+            "default": 0.9
+          },
+          "logo_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Name"
+          }
+        },
+        "type": "object",
+        "title": "Brand"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1715,6 +1902,11 @@
               }
             ],
             "title": "Music End"
+          },
+          "branded": {
+            "type": "boolean",
+            "title": "Branded",
+            "default": false
           }
         },
         "type": "object",

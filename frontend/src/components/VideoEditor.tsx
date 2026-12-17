@@ -12,12 +12,14 @@ import {
   type Voice,
 } from '../api/client'
 import { EMPTY_RANGE, exactClock, readRange, toRangeText, type RangeText } from '../format'
+import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
 import { useMusic } from '../hooks/useMusic'
 import { useRenderJob } from '../hooks/useRenderJob'
 import { EDITOR } from '../pages'
 import { VOICES } from '../voices'
+import { BrandPicker } from './BrandPicker'
 import { CleanModeSelect } from './CleanModeSelect'
 import { TextReaderSelect } from './TextReaderSelect'
 import { pickReader } from '../textReaders'
@@ -38,6 +40,7 @@ interface Props {
 
 interface FormProps extends Props {
   draft: Draft | null
+  brand: BrandEditor
 }
 
 type TextSource = 'video' | 'own'
@@ -46,6 +49,7 @@ const speaksEnglish = (language: TargetLanguage | null) => language === null || 
 
 export function VideoEditor(props: Props) {
   const { draft, error } = useDraft()
+  const brand = useBrand()
   return (
     <>
       {error && (
@@ -53,12 +57,12 @@ export function VideoEditor(props: Props) {
           {error}
         </p>
       )}
-      <EditorForm key={draft?.edit.id} draft={draft} {...props} />
+      <EditorForm key={draft?.edit.id} draft={draft} brand={brand} {...props} />
     </>
   )
 }
 
-function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormProps) {
+function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }: FormProps) {
   const { t } = useTranslation()
   const saved = draft?.edit
   const [uploadingFile, setUploadingFile] = useState(false)
@@ -81,6 +85,7 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
   const [text, setText] = useState(saved?.script ?? '')
   const [dubbing, setDubbing] = useState(Boolean(saved?.voice && !saved.script))
   const [voice, setVoice] = useState<Voice>(saved?.voice ?? 'kokoro-female')
+  const [brandShown, setBrandShown] = useState(saved?.branded ?? true)
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -88,6 +93,7 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
   const link = url.trim()
   const ownText = textSource === 'own'
   const script = text.trim()
+  const branded = brand.filled && brandShown
   const busy = download.busy || launch.uploading
   const { range } = readRange(rangeText)
   const start = range?.start
@@ -122,7 +128,9 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
       text: ownText ? script : '',
     }
     void launch.launch(async () => {
-      const job = await createEdit(source, start, end, options, music.choice)
+      await brand.save()
+      const layer = branded ? await brand.render() : null
+      const job = await createEdit(source, start, end, options, music.choice, layer)
       setEditId(job.id)
       return job
     })
@@ -307,6 +315,20 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
             <MusicPicker music={music} disabled={busy} pollIntervalMs={pollIntervalMs} />
           </Step>
 
+          <Step
+            icon="brand"
+            title={t('brand.step')}
+            value={branded ? brand.look.name.trim() || t('brand.logoOnly') : t('brand.none')}
+          >
+            <BrandPicker
+              brand={brand}
+              shown={brandShown}
+              videoSrc={`${videoUrl(source.id)}#t=${start || 0.1}`}
+              disabled={busy}
+              onShownChange={setBrandShown}
+            />
+          </Step>
+
           <Step icon="clean" title={t('editor.cleanStep')} value={cleaning}>
             <label className="checkbox">
               <input
@@ -341,6 +363,7 @@ function EditorForm({ draft, pollIntervalMs = 2000, readers = [], onNew }: FormP
               end === undefined ||
               (ownText && !script) ||
               !music.ready ||
+              brand.loading ||
               busy
             }
             onClick={submit}

@@ -14,15 +14,21 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import TypeAdapter, ValidationError
 
 from app.auth import clear_session, set_session
+from app.brand import BrandStore
 from app.cleanup import CleanupError, probe_duration
 from app.config import Settings
 from app.editor import EditorProject
 from app.instagram import InstagramError
-from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore
+from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore, brand_path
 from app.publishing import MAX_CAPTION_LENGTH, PUBLISHABLE_KINDS, PublishQueue, video_error
 from app.reels import RenderError, clip_range_error, cut_audio
 from app.remote import WAITING
 from app.schemas import (
+    Brand,
+    BrandName,
+    BrandOpacity,
+    BrandPlace,
+    BrandSize,
     CleanMode,
     DownloadMode,
     InstagramAccount,
@@ -62,6 +68,7 @@ MusicVolume = Annotated[float, Form(ge=0, le=1)]
 
 UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 MAX_TITLE_LENGTH = 120
+BRAND_LAYER_EXTENSIONS = frozenset({".png"})
 
 
 def output_filename(job: Job, suffix: str) -> str:
@@ -97,6 +104,7 @@ def build_router(
     can_diarize: bool,
     speaker: Speaker,
     project: EditorProject,
+    brands: BrandStore,
     session_key: str = "",
     publishing: PublishQueue | None = None,
 ) -> APIRouter:
@@ -144,6 +152,17 @@ def build_router(
         except HTTPException:
             for path in uploaded:
                 path.unlink(missing_ok=True)
+            raise
+
+    async def save_layer(brand: UploadFile | None, *uploaded: Path | None) -> Path | None:
+        if brand is None:
+            return None
+        try:
+            return await save(brand, BRAND_LAYER_EXTENSIONS)
+        except HTTPException:
+            for path in uploaded:
+                if path:
+                    path.unlink(missing_ok=True)
             raise
 
     def find_job(job_id: str) -> Job:
@@ -336,6 +355,7 @@ def build_router(
         music_volume: MusicVolume = DEFAULT_MUSIC_VOLUME,
         music_start: Annotated[float, Form()] = 0,
         music_end: Annotated[float | None, Form()] = None,
+        brand: Annotated[UploadFile | None, File()] = None,
     ) -> Job:
         text_reader = enabled_reader(reader)
         if problem := clip_range_error(start, end):
@@ -353,9 +373,11 @@ def build_router(
             media.unlink(missing_ok=True)
             raise HTTPException(status.HTTP_409_CONFLICT, OTHER_REEL_MESSAGE)
         track = await save_music(music, music_start, music_end, media)
+        layer = await save_layer(brand, media, track)
         job = store.create(
             "auto",
             kind="edit",
+            branded=layer is not None,
             source_job=source_job,
             script=script,
             music_name=music.filename if music else None,
@@ -375,6 +397,8 @@ def build_router(
             await music.seek(0)
             with music_path(job).open("wb") as kept:
                 await run_in_threadpool(shutil.copyfileobj, music.file, kept)
+        if layer:
+            layer.replace(brand_path(settings.work_dir, job))
         project.add(source_job, job.id)
         worker.submit(job.id, media, music=track)
         return job
@@ -403,6 +427,42 @@ def build_router(
         project.erase()
         for job in edits:
             store.update(job.id, status="failed", error=REEL_ERASED_MESSAGE)
+
+    @router.get("/brand")
+    def get_brand() -> Brand | None:
+        return brands.read()
+
+    @router.post("/brand")
+    async def save_brand(
+        name: Annotated[BrandName, Form()] = "",
+        place: Annotated[BrandPlace, Form()] = "bottom",
+        size: Annotated[BrandSize, Form()] = 0.15,
+        opacity: Annotated[BrandOpacity, Form()] = 0.9,
+        logo: Annotated[UploadFile | None, File()] = None,
+    ) -> Brand:
+        brand = Brand(
+            name=name.strip(),
+            place=place,
+            size=size,
+            opacity=opacity,
+            logo_name=logo.filename if logo else None,
+        )
+        picture = await save(logo, IMAGE_EXTENSIONS) if logo else None
+        try:
+            content = picture.read_bytes() if picture else None
+            await run_in_threadpool(brands.write, brand, content)
+        finally:
+            if picture:
+                picture.unlink(missing_ok=True)
+        return brand
+
+    @router.get("/brand/logo", response_class=FileResponse)
+    def download_logo() -> FileResponse:
+        brand = brands.read()
+        logo = brands.logo_path(brand) if brand else None
+        if brand is None or logo is None or not logo.is_file():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Логотип не загружен")
+        return FileResponse(logo, filename=brand.logo_name)
 
     @router.get("/jobs/{job_id}/music", response_class=FileResponse)
     def download_music(job_id: str) -> FileResponse:

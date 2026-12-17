@@ -20,6 +20,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     clean_mode: 'quality',
     text_reader: 'vision',
     script: '',
+    branded: false,
     error: null,
     ...overrides,
   }
@@ -46,6 +47,7 @@ export function stubFetch(...responses: Response[]) {
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === '/api/text-readers') return Promise.resolve(jsonResponse(TEXT_READERS))
     if (input === '/api/instagram') return Promise.resolve(jsonResponse(null))
+    if (input === '/api/brand' && !init) return Promise.resolve(jsonResponse(null))
     if (input === '/api/editor') return Promise.resolve(jsonResponse(null))
     return fetchMock(input, init)
   })

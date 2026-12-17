@@ -13,6 +13,7 @@ from starlette.types import Scope
 
 from app.api import build_router
 from app.auth import LOGIN_REQUIRED_MESSAGE, SESSION_COOKIE, is_allowed
+from app.brand import BrandStore
 from app.cleanup import RapidTextDetector, TextDetector, VisionTextDetector
 from app.config import Settings, get_settings
 from app.diarization import Diarizer, PyannoteDiarizer
@@ -116,10 +117,12 @@ def create_app(
     queue: JobQueue | None = None,
     publisher: Publisher | None = None,
     project: EditorProject | None = None,
+    brands: BrandStore | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     jobs_dir = settings.work_dir / JOBS_DIR
     project = project or EditorProject(settings.work_dir)
+    brands = brands or BrandStore(settings.work_dir)
     store = store or JobStore(JsonTable(FileTable(jobs_dir)))
     speaker = speaker or LocalSpeaker(settings)
     worker: JobWorker | None = None
@@ -149,7 +152,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if settings.clear_work_dir:
-            clear_dir(settings.work_dir, lambda path: path == jobs_dir or project.owns(path))
+            clear_dir(
+                settings.work_dir,
+                lambda path: path == jobs_dir or project.owns(path) or brands.owns(path),
+            )
             if jobs_dir.is_dir():
                 clear_dir(jobs_dir, project.owns)
             fail_interrupted(store, project)
@@ -191,7 +197,9 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(
-        build_router(settings, store, queue, can_diarize, speaker, project, session_key, publishing)
+        build_router(
+            settings, store, queue, can_diarize, speaker, project, brands, session_key, publishing
+        )
     )
     if settings.frontend_dist and settings.frontend_dist.is_dir():
         app.mount("/", SinglePageApp(directory=settings.frontend_dist, html=True), name="frontend")
