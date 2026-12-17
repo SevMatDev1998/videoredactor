@@ -12,6 +12,7 @@ from app.jobs import JobRunner, JobStore
 from app.main import build_runner, create_app
 from app.remote import JsonTable, ModalQueue, RemoteSpeaker, WatchedTable, retry
 from app.schemas import Voice
+from app.separation import RoformerSeparator
 from app.tts import LocalSpeaker
 from app.uploads import MAX_AGE_SECONDS, remove_older_than
 
@@ -220,5 +221,6 @@ def download_models() -> None:
     from pyannote.audio import Pipeline
 
     Pipeline.from_pretrained(settings.diarization_model, token=settings.hf_token)
+    RoformerSeparator().load()
     subprocess.run([str(settings.chatterbox_python), "-c", CHATTERBOX_WARMUP], check=True)
     models.commit()

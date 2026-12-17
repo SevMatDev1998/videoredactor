@@ -3,8 +3,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from app.jobs import JobStore, JobTable, output_path
-from app.schemas import Job, Voice
+from app.jobs import JobStore, JobTable, output_path, track_path
+from app.schemas import Job, Track, Voice
 from app.transcription import ProgressCallback
 from app.tts import Phrase, ignore_progress
 
@@ -148,7 +148,12 @@ class ModalQueue:
         self._calls[job_id] = call.object_id
 
     def output_path(self, job: Job) -> Path:
-        path = output_path(self._work_dir, job)
+        return self._fresh(output_path(self._work_dir, job))
+
+    def track_path(self, job: Job, track: Track) -> Path:
+        return self._fresh(track_path(self._work_dir, job, track))
+
+    def _fresh(self, path: Path) -> Path:
         if not path.exists():
             with contextlib.suppress(RuntimeError):
                 self._reload()

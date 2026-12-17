@@ -23,6 +23,7 @@ import { ReelMaker } from './components/ReelMaker'
 import { UploadForm } from './components/UploadForm'
 import { VideoCleaner } from './components/VideoCleaner'
 import { VideoEditor } from './components/VideoEditor'
+import { VoiceSplitter } from './components/VoiceSplitter'
 import { VideoToAudio } from './components/VideoToAudio'
 import { YoutubeDownloader } from './components/YoutubeDownloader'
 import { useLaunch } from './hooks/useLaunch'
@@ -151,6 +152,7 @@ export default function App({ pollIntervalMs = 2000 }: Props) {
     voiceover: <VoiceoverMaker />,
     youtube: <YoutubeDownloader pollIntervalMs={pollIntervalMs} onMakeClip={makeClip} />,
     cleanup: <VideoCleaner pollIntervalMs={pollIntervalMs} readers={readers} />,
+    split: <VoiceSplitter pollIntervalMs={pollIntervalMs} />,
     editor: (
       <VideoEditor
         key={editorKey}

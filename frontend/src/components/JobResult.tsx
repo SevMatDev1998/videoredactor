@@ -3,6 +3,7 @@ import { useJob } from '../hooks/useJob'
 import { JobProgress } from './JobProgress'
 import { NewReel } from './NewReel'
 import { PublishPanel } from './PublishPanel'
+import { SplitResult } from './SplitResult'
 import { TranscriptView } from './TranscriptView'
 import { useTranslation } from 'react-i18next'
 
@@ -33,6 +34,12 @@ function FinishedVideo({ job }: { job: Job }) {
   )
 }
 
+function FinishedJob({ job }: { job: Job }) {
+  if (job.kind === 'transcript') return <TranscriptView job={job} />
+  if (job.kind === 'split') return <SplitResult job={job} />
+  return <FinishedVideo job={job} />
+}
+
 export function JobResult({ jobId, pollIntervalMs = 2000, onBack, onNew }: Props) {
   const { t } = useTranslation()
   const { job, error, lost } = useJob(jobId, pollIntervalMs)
@@ -47,8 +54,7 @@ export function JobResult({ jobId, pollIntervalMs = 2000, onBack, onNew }: Props
           {problem}
         </p>
       )}
-      {job?.status === 'done' &&
-        (job.kind === 'transcript' ? <TranscriptView job={job} /> : <FinishedVideo job={job} />)}
+      {job?.status === 'done' && <FinishedJob job={job} />}
       {(finished || problem) && (
         <div className="result-actions">
           <button type="button" className="button button--ghost" onClick={onBack}>

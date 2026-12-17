@@ -174,6 +174,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/splits': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Create Split */
+    post: operations['create_split_api_splits_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/clips': {
     parameters: {
       query?: never
@@ -354,6 +371,23 @@ export interface paths {
     }
     /** Download Video */
     get: operations['download_video_api_jobs__job_id__video_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}/tracks/{track}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Download Track */
+    get: operations['download_track_api_jobs__job_id__tracks__track__get']
     put?: never
     post?: never
     delete?: never
@@ -620,6 +654,14 @@ export interface components {
        */
       video: string
     }
+    /** Body_create_split_api_splits_post */
+    Body_create_split_api_splits_post: {
+      /**
+       * File
+       * Format: binary
+       */
+      file: string
+    }
     /** Body_create_voiceover_api_voiceovers_post */
     Body_create_voiceover_api_voiceovers_post: {
       /**
@@ -797,6 +839,7 @@ export interface components {
         | 'cleanup'
         | 'edit'
         | 'publish'
+        | 'split'
       /**
        * Status
        * @enum {string}
@@ -1270,6 +1313,39 @@ export interface operations {
       }
     }
   }
+  create_split_api_splits_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_create_split_api_splits_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Job']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   create_clip_api_clips_post: {
     parameters: {
       query?: never
@@ -1573,6 +1649,36 @@ export interface operations {
       header?: never
       path: {
         job_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  download_track_api_jobs__job_id__tracks__track__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+        track: 'voice' | 'music'
       }
       cookie?: never
     }

@@ -6,10 +6,20 @@ Language = Literal["auto", "ru", "hy", "en"]
 JobStatus = Literal["queued", "processing", "done", "failed"]
 TargetLanguage = Literal["ru", "hy", "en"]
 JobKind = Literal[
-    "transcript", "reel", "clip", "voiceover", "download", "scan", "cleanup", "edit", "publish"
+    "transcript",
+    "reel",
+    "clip",
+    "voiceover",
+    "download",
+    "scan",
+    "cleanup",
+    "edit",
+    "publish",
+    "split",
 ]
 PublishTarget = Literal["reels", "stories"]
 DownloadMode = Literal["video", "audio"]
+Track = Literal["voice", "music"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
 BrandPlace = Literal["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"]

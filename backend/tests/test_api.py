@@ -29,6 +29,7 @@ from tests.conftest import (
     FakeTranslator,
     GrayInpainter,
     MakeMedia,
+    QuarterSeparator,
     requires_libass,
 )
 
@@ -47,6 +48,7 @@ def make_client(
     store: JobStore | None = None,
     publisher: FakePublisher | None = None,
     analytics: GoogleAnalytics | None = None,
+    separator: QuarterSeparator | None = None,
     **overrides: Any,
 ) -> TestClient:
     settings = Settings(_env_file=None, work_dir=tmp_path / "work", **overrides)  # type: ignore[call-arg]
@@ -62,6 +64,7 @@ def make_client(
         store=store,
         publisher=publisher,
         analytics=analytics,
+        separator=separator or QuarterSeparator(),
     )
     return TestClient(app)
 

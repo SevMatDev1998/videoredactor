@@ -74,6 +74,7 @@ export const en: Messages = {
     edit: 'Editing',
     import: 'Preparing video',
     publish: 'Publishing to Instagram',
+    split: 'Separating speech from music',
   },
   result: {
     video: 'Finished reel',
@@ -277,6 +278,18 @@ export const en: Messages = {
     englishOnly:
       'Voices are English only for now: to replace the voice, choose English subtitles or "Same as video" for an English video.',
   },
+  split: {
+    choose: 'Choose a video or audio',
+    hint: 'mp4, mov, mkv, webm, avi, mp3, wav or m4a',
+    input: 'File to split the sound of',
+    submit: 'Split',
+    voice: 'Speech',
+    voiceDownload: 'Download speech',
+    music: 'Music and noise',
+    musicDownload: 'Download music',
+    video: 'Video without music',
+    videoDownload: 'Download video without music',
+  },
   pages: {
     analytics: {
       label: 'Analytics',
@@ -384,6 +397,17 @@ export const en: Messages = {
         'Click "Find text and logos" and wait while it goes through all frames.',
         'The found places appear as a list and as boxes on the player. Untick what you want to keep.',
         'Click "Remove selected", check the result and download it. You can change the ticks and run it again.',
+      ],
+    },
+    split: {
+      label: 'Speech and music',
+      title: 'Separate speech from music',
+      summary:
+        'Splits the sound into two tracks: one with speech only, the other with music and noise. A video also gives the same video without music. Works best when someone talks over background music. If the song has singing, the singing goes to the speech track.',
+      steps: [
+        'Choose a video or audio. Or paste a YouTube or Instagram link and click "Load from link".',
+        'Click "Split" and wait until it is done.',
+        'Listen to the speech and the music separately and download what you need. For a video you can also download the video without music.',
       ],
     },
     editor: {

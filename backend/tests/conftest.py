@@ -22,6 +22,7 @@ from app.schemas import (
     TargetLanguage,
     Voice,
 )
+from app.separation import Sound
 from app.transcription import ProgressCallback, TranscribedSegment, Transcript
 from app.tts import Phrase, SpeechError, ignore_progress, write_wav
 from app.youtube import DownloadError, Progress
@@ -199,6 +200,19 @@ class GrayInpainter:
         result = image.copy()
         result[mask] = 128
         return result
+
+
+class QuarterSeparator:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.blocks: list[int] = []
+        self.share = 0.25
+
+    def voice(self, mix: Sound) -> Sound:
+        self.blocks.append(mix.shape[1])
+        if self.error:
+            raise self.error
+        return mix * np.float32(self.share)
 
 
 class FakePublisher:

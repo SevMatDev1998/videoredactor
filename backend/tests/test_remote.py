@@ -212,3 +212,18 @@ def test_watched_table_leaves_running_and_finished_jobs_alone() -> None:
     assert table.get(running.id) == inner[running.id]
     assert table.get(finished.id) == inner[finished.id]
     assert checked == ["fc-r"]
+
+
+def test_modal_queue_reloads_the_volume_for_missing_tracks(tmp_path: Path) -> None:
+    calls: list[object] = []
+    store = JobStore()
+    job = store.create("auto", kind="split")
+    queue, _ = make_queue(tmp_path, store, calls)
+
+    path = queue.track_path(job, "voice")
+    assert path.name == f"{job.id}.voice.m4a"
+    assert calls == ["reload"]
+
+    path.write_bytes(b"sound")
+    queue.track_path(job, "voice")
+    assert calls == ["reload"]

@@ -25,6 +25,7 @@ from app.jobs import SHUTDOWN_MESSAGE, JobQueue, JobRunner, JobStore, JobWorker
 from app.publishing import Publisher, PublishQueue
 from app.remote import WAITING, FileTable, JsonTable
 from app.schemas import TextReader
+from app.separation import RoformerSeparator, VoiceSeparator
 from app.transcription import Transcriber, WhisperTranscriber
 from app.translation import OllamaTranslator, Translator
 from app.tts import LocalSpeaker, Speaker
@@ -103,6 +104,7 @@ def build_runner(
     downloader: Downloader | None = None,
     text_detectors: Mapping[TextReader, TextDetector] | None = None,
     inpainter: Inpainter | None = None,
+    separator: VoiceSeparator | None = None,
 ) -> JobRunner:
     return JobRunner(
         store,
@@ -115,6 +117,7 @@ def build_runner(
         downloader=downloader or YtDlpDownloader(),
         text_detectors=text_detectors or default_text_detectors(settings),
         inpainter=inpainter or LamaInpainter(settings.lama_model),
+        separator=separator or RoformerSeparator(),
     )
 
 
@@ -133,6 +136,7 @@ def create_app(
     project: EditorProject | None = None,
     brands: BrandStore | None = None,
     analytics: GoogleAnalytics | None = None,
+    separator: VoiceSeparator | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     jobs_dir = settings.work_dir / JOBS_DIR
@@ -154,6 +158,7 @@ def create_app(
             downloader,
             text_detectors,
             inpainter,
+            separator,
         )
         worker = JobWorker(runner)
         queue = worker

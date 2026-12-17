@@ -15,6 +15,7 @@ Progress = Callable[[float], None]
 
 H264_ARGS = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p")
 COPY_ARGS = ("-c:v", "copy")
+AAC_ARGS = ("-c:a", "aac", "-b:a", "192k")
 UNREADABLE_VIDEO_MESSAGE = "Не удалось прочитать видео из файла. Попробуй mp4 или mov"
 REFUSALS = ("not a bot", "HTTP Error 403")
 REFUSED_MESSAGE = (
@@ -82,12 +83,16 @@ def _video_codec(video: Path) -> str:
     ).stdout.strip()
 
 
-def _convert(video: Path, target: Path, video_args: tuple[str, ...]) -> bool:
+def _convert(
+    video: Path, target: Path, video_args: tuple[str, ...], sound: Path | None = None
+) -> bool:
+    sound_args = ("-map", "1:a:0", "-c:a", "copy") if sound else ("-map", "0:a:0?", *AAC_ARGS)
     result = subprocess.run(
         [
             *("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video)),
-            *("-map", "0:v:0", "-map", "0:a:0?", *video_args),
-            *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(target)),
+            *(("-i", str(sound)) if sound else ()),
+            *("-map", "0:v:0", *video_args, *sound_args),
+            *("-movflags", "+faststart", str(target)),
         ],
         capture_output=True,
         text=True,
@@ -106,9 +111,10 @@ def ensure_h264(video: Path) -> None:
     converted.replace(video)
 
 
-def import_video(source: Path, target: Path) -> None:
+def import_video(source: Path, target: Path, sound: Path | None = None) -> None:
     codec = _video_codec(source)
-    if not codec or not _convert(source, target, COPY_ARGS if codec == "h264" else H264_ARGS):
+    video_args = COPY_ARGS if codec == "h264" else H264_ARGS
+    if not codec or not _convert(source, target, video_args, sound):
         raise DownloadError(UNREADABLE_VIDEO_MESSAGE)
 
 

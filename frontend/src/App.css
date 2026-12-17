@@ -362,6 +362,25 @@ progress::-moz-progress-bar {
   background: #000;
 }
 
+.split {
+  display: grid;
+  gap: 24px;
+}
+
+.split__track {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.split__track h3 {
+  margin: 0;
+}
+
+.split__track audio {
+  width: 100%;
+}
+
 .clip__range {
   display: flex;
   flex-wrap: wrap;

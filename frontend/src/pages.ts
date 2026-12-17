@@ -7,6 +7,7 @@ export type PageId =
   | 'voiceover'
   | 'youtube'
   | 'cleanup'
+  | 'split'
   | 'instagram'
   | 'analytics'
 
@@ -25,6 +26,7 @@ const TOOL_IDS: PageId[] = [
   'voiceover',
   'youtube',
   'cleanup',
+  'split',
 ]
 
 export const EDITOR = toPage('editor')

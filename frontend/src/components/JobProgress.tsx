@@ -1,7 +1,7 @@
 import type { Job } from '../api/client'
 import { useTranslation } from 'react-i18next'
 
-const KINDS = ['voiceover', 'download', 'scan', 'cleanup', 'edit', 'publish'] as const
+const KINDS = ['voiceover', 'download', 'scan', 'cleanup', 'edit', 'publish', 'split'] as const
 
 type LabeledKind = (typeof KINDS)[number]
 

@@ -322,6 +322,44 @@
         }
       }
     },
+    "/api/splits": {
+      "post": {
+        "summary": "Create Split",
+        "operationId": "create_split_api_splits_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_split_api_splits_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/clips": {
       "post": {
         "summary": "Create Clip",
@@ -666,6 +704,51 @@
             "schema": {
               "type": "string",
               "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}/tracks/{track}": {
+      "get": {
+        "summary": "Download Track",
+        "operationId": "download_track_api_jobs__job_id__tracks__track__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "track",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "voice",
+                "music"
+              ],
+              "type": "string",
+              "title": "Track"
             }
           }
         ],
@@ -1318,6 +1401,21 @@
         ],
         "title": "Body_create_source_api_sources_post"
       },
+      "Body_create_split_api_splits_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_create_split_api_splits_post"
+      },
       "Body_create_voiceover_api_voiceovers_post": {
         "properties": {
           "image": {
@@ -1686,7 +1784,8 @@
               "scan",
               "cleanup",
               "edit",
-              "publish"
+              "publish",
+              "split"
             ],
             "title": "Kind",
             "default": "transcript"

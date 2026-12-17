@@ -41,6 +41,7 @@ from app.schemas import (
     SiteStats,
     TargetLanguage,
     TextReader,
+    Track,
     Voice,
 )
 from app.subtitles import to_srt, to_txt
@@ -310,6 +311,15 @@ def build_router(
         worker.submit(job.id, media)
         return job
 
+    @router.post("/splits", status_code=status.HTTP_202_ACCEPTED)
+    async def create_split(file: Annotated[UploadFile, File()]) -> Job:
+        media = await save(file)
+        mode: DownloadMode = "video" if media.suffix in VIDEO_EXTENSIONS else "audio"
+        created = store.create("auto", kind="split", download_mode=mode)
+        job = store.update(created.id, title=Path(file.filename or "").stem)
+        worker.submit(job.id, media)
+        return job
+
     @router.post("/clips", status_code=status.HTTP_202_ACCEPTED)
     async def create_clip(
         start: Annotated[float, Form()],
@@ -529,6 +539,18 @@ def build_router(
         media_type = "audio/mp4" if output.suffix == ".m4a" else "video/mp4"
         return FileResponse(
             output, media_type=media_type, filename=output_filename(job, output.suffix)
+        )
+
+    @router.get("/jobs/{job_id}/tracks/{track}", response_class=FileResponse)
+    def download_track(job_id: str, track: Track) -> FileResponse:
+        job = find_job(job_id)
+        if job.kind != "split":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "У этой задачи нет дорожек")
+        sound = worker.track_path(job, track)
+        if job.status != "done" or not sound.exists():
+            raise HTTPException(status.HTTP_409_CONFLICT, "Звук еще не готов")
+        return FileResponse(
+            sound, media_type="audio/mp4", filename=output_filename(job, f"-{track}.m4a")
         )
 
     @router.get("/analytics")

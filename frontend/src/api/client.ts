@@ -159,6 +159,19 @@ export function uploadSource(video: File): Promise<Job> {
   return requestJob('/api/sources', { method: 'POST', body })
 }
 
+export type Track =
+  operations['download_track_api_jobs__job_id__tracks__track__get']['parameters']['path']['track']
+
+export function createSplit(file: File): Promise<Job> {
+  const body = new FormData()
+  body.append('file', file)
+  return requestJob('/api/splits', { method: 'POST', body })
+}
+
+export function trackUrl(id: string, track: Track): string {
+  return `/api/jobs/${encodeURIComponent(id)}/tracks/${track}`
+}
+
 export type Region = Job['regions'][number]
 
 export type TextReader = Job['text_reader']

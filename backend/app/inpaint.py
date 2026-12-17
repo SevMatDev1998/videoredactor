@@ -156,7 +156,7 @@ def inpaint_video(
     progress(1.0)
 
 
-def _pick_device() -> str:
+def pick_device() -> str:
     import torch
 
     if torch.backends.mps.is_available():
@@ -201,7 +201,7 @@ class LamaInpainter:
                     raise CleanupError(f"Модель LaMa не найдена: {self._path}")
                 import torch
 
-                self._device = _pick_device()
+                self._device = pick_device()
                 self._model = torch.jit.load(  # type: ignore[no-untyped-call]
                     str(self._path), map_location="cpu"
                 ).eval()

@@ -35,8 +35,10 @@ from app.schemas import (
     Segment,
     TargetLanguage,
     TextReader,
+    Track,
     Voice,
 )
+from app.separation import VoiceSeparator, split_sound
 from app.subtitles import to_txt
 from app.transcription import (
     ProgressCallback,
@@ -57,9 +59,11 @@ REEL_TRANSCRIBE_SHARE = 0.8
 SPEECH_SHARE = 0.5
 SCRIPT_SHARE = 0.4
 SCAN_SHARE = 0.3
+SPLIT_SHARE = 0.95
 NO_SPEAKER_MESSAGE = "Озвучка не настроена на сервере"
 NO_DOWNLOADER_MESSAGE = "Скачивание не настроено на сервере"
 NO_TEXT_DETECTOR_MESSAGE = "Поиск текста не настроен на сервере"
+NO_SEPARATOR_MESSAGE = "Разделение звука не настроено на сервере"
 NO_INPAINTER_MESSAGE = "Дорисовка фона не настроена на сервере"
 ENGLISH_ONLY_MESSAGE = (
     "Голоса пока говорят только по-английски. Выбери английские субтитры "
@@ -99,10 +103,16 @@ class JobQueue(Protocol):
 
     def output_path(self, job: Job) -> Path: ...
 
+    def track_path(self, job: Job, track: Track) -> Path: ...
+
 
 def output_path(work_dir: Path, job: Job) -> Path:
     suffix = ".m4a" if job.download_mode == "audio" else ".mp4"
     return work_dir / f"{job.id}{suffix}"
+
+
+def track_path(work_dir: Path, job: Job, track: Track) -> Path:
+    return work_dir / f"{job.id}.{track}.m4a"
 
 
 def brand_path(work_dir: Path, job: Job) -> Path:
@@ -206,7 +216,9 @@ class JobRunner:
         downloader: Downloader | None = None,
         text_detectors: Mapping[TextReader, TextDetector] | None = None,
         inpainter: Inpainter | None = None,
+        separator: VoiceSeparator | None = None,
     ) -> None:
+        self._separator = separator
         self._inpainter = inpainter
         self._text_detectors = dict(text_detectors or {})
         self._speaker = speaker
@@ -220,6 +232,9 @@ class JobRunner:
 
     def output_path(self, job: Job) -> Path:
         return output_path(self._work_dir, job)
+
+    def track_path(self, job: Job, track: Track) -> Path:
+        return track_path(self._work_dir, job, track)
 
     def discard(
         self, job_id: str, media: Path | None, image: Path | None, music: Path | None
@@ -242,6 +257,9 @@ class JobRunner:
                 return
             if media is None:
                 raise ValueError("Нет файла для обработки")
+            if job.kind == "split":
+                self._split(job, media)
+                return
             if job.kind == "scan":
                 self._scan(job, media)
                 return
@@ -359,6 +377,27 @@ class JobRunner:
             kept.unlink(missing_ok=True)
             raise
         self._store.update(job.id, status="done", progress=1.0, regions=regions)
+
+    def _split(self, job: Job, media: Path) -> None:
+        if self._separator is None:
+            raise ValueError(NO_SEPARATOR_MESSAGE)
+        voice, music = self.track_path(job, "voice"), self.track_path(job, "music")
+        try:
+            split_sound(
+                media,
+                voice,
+                music,
+                self._separator,
+                self._progress(job, 0.0, SPLIT_SHARE),
+                self._render_ffmpeg,
+            )
+            if job.download_mode == "video":
+                import_video(media, self.output_path(job), voice)
+        except Exception:
+            voice.unlink(missing_ok=True)
+            music.unlink(missing_ok=True)
+            raise
+        self._store.update(job.id, status="done", progress=1.0)
 
     def _download(self, job: Job) -> None:
         if self._downloader is None or job.source_url is None or job.download_mode is None:
@@ -662,6 +701,9 @@ class JobWorker:
 
     def output_path(self, job: Job) -> Path:
         return self._runner.output_path(job)
+
+    def track_path(self, job: Job, track: Track) -> Path:
+        return self._runner.track_path(job, track)
 
     def _loop(self) -> None:
         while (item := self._queue.get()) is not None:

@@ -331,6 +331,7 @@ test.each([
   ['/voiceover', 'Озвучка цитаты', 'Голос читает твой английский текст'],
   ['/youtube', 'Скачать видео', 'Скачивает видео или звук с YouTube или Instagram'],
   ['/cleanup', 'Чистка видео', 'Сам находит в видео надписи и лого'],
+  ['/split', 'Отделить речь от музыки', 'Делит звук на две дорожки'],
   ['/instagram', 'Instagram', 'Показывает подключенный аккаунт'],
   ['/editor', 'Видеоредактор', 'Делает готовый ролик для Reels из видео с YouTube или Instagram'],
 ])('page %s explains what it does and how to use it', async (path, title, summary) => {
@@ -429,6 +430,7 @@ test.each([
   '/voiceover',
   '/youtube',
   '/cleanup',
+  '/split',
   '/editor',
   '/instagram',
 ])('leaves no Russian on %s in English', async (path) => {

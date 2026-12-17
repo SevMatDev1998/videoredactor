@@ -20,6 +20,7 @@ dependencies = [
     "httpx>=0.28",
     "google-auth[requests]>=2.40",
     "kokoro-onnx>=0.5",
+    "bs-roformer==0.3.10",
     "yt-dlp[default]>=2026.12.12",
     "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
 ]
@@ -50,7 +51,7 @@ strict = true
 python_version = "3.13"
 
 [[tool.mypy.overrides]]
-module = ["faster_whisper", "faster_whisper.*", "pyannote", "pyannote.*", "yt_dlp", "yt_dlp.*", "Vision", "Foundation", "scipy", "scipy.*", "google.*"]
+module = ["faster_whisper", "faster_whisper.*", "pyannote", "pyannote.*", "yt_dlp", "yt_dlp.*", "Vision", "Foundation", "scipy", "scipy.*", "google.*", "bs_roformer", "bs_roformer.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
