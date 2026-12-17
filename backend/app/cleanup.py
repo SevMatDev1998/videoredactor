@@ -25,9 +25,11 @@ MIN_FRAMES = 2
 MIN_CONFIDENCE = 0.4
 MIN_OVERLAP = 0.3
 PADDING = 0.01
+LOGO_PADDING = 0.025
 STILL_PICTURE_MOTION = 4.0
 OCR_SHARE = 0.9
 MAX_LOGO_STRETCH = 8
+INTRO_SHARE = 0.1
 MAX_BRIDGE_SECONDS = 10.0
 MAX_LOGO_GROWTH = 4
 
@@ -131,10 +133,10 @@ def _union(a: Box, b: Box) -> Box:
     return Box(left, top, right - left, bottom - top)
 
 
-def _padded(box: Box) -> tuple[float, float, float, float]:
-    left, top = max(0.0, box.x - PADDING), max(0.0, box.y - PADDING)
-    right = min(1.0, box.x + box.w + PADDING)
-    bottom = min(1.0, box.y + box.h + PADDING)
+def _padded(box: Box, padding: float = PADDING) -> tuple[float, float, float, float]:
+    left, top = max(0.0, box.x - padding), max(0.0, box.y - padding)
+    right = min(1.0, box.x + box.w + padding)
+    bottom = min(1.0, box.y + box.h + padding)
     return left, top, right - left, bottom - top
 
 
@@ -252,6 +254,8 @@ def looks_like_logo(width: int, height: int) -> bool:
 
 
 def find_static_logos(frames: np.ndarray) -> list[Box]:
+    edge = int(len(frames) * INTRO_SHARE)
+    frames = frames[edge : len(frames) - edge]
     if len(frames) < 4:
         return []
     change = frames.std(axis=0)
@@ -381,7 +385,7 @@ def scan_video(
         texts = track_boxes(found, 1 / fps)
         logos = []
         for box in find_static_logos(_logo_frames(frames)):
-            x, y, w, h = _padded(box)
+            x, y, w, h = _padded(box, LOGO_PADDING)
             logos.append(Region(kind="logo", x=x, y=y, w=w, h=h, start=0, end=duration))
     finally:
         shutil.rmtree(folder, ignore_errors=True)

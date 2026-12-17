@@ -81,6 +81,14 @@ def test_finds_a_logo_that_stays_while_the_picture_moves() -> None:
     assert logo.y + logo.h == pytest.approx(40 / HEIGHT, abs=0.05)
 
 
+def test_finds_a_logo_that_shows_up_after_the_start() -> None:
+    frames = moving_frames(3, logo=True)
+    frames[:3] = moving_frames(0.3, logo=False)
+    [logo] = find_static_logos(gray(frames))
+    assert logo.x == pytest.approx(270 / WIDTH, abs=0.03)
+    assert logo.y == pytest.approx(10 / HEIGHT, abs=0.05)
+
+
 @pytest.mark.parametrize(
     ("width", "height", "expected"),
     [(40, 30, True), (173, 48, True), (480, 43, False), (24, 702, False)],
