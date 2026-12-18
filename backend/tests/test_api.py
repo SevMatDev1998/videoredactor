@@ -465,6 +465,53 @@ def test_create_voiceover_rejects_empty_text(tmp_path: Path, image: Path) -> Non
     assert list((tmp_path / "work").iterdir()) == []
 
 
+def test_create_voiceover_takes_sound_and_background_from_videos(
+    tmp_path: Path, make_media: MakeMedia
+) -> None:
+    speaker = FakeSpeaker()
+    with make_client(tmp_path, FakeTranscriber([]), speaker=speaker) as client:
+        created = client.post(
+            "/api/voiceovers",
+            files={
+                "image": ("background.mp4", make_media("background.mp4").read_bytes()),
+                "sound": ("talk.mp4", make_media("talk.mp4", seconds=2).read_bytes()),
+            },
+        ).json()
+        job = wait_for_status(client, created["id"], {"done", "failed"})
+    assert (created["kind"], created["text"], created["captions"]) == ("voiceover", "", False)
+    assert job["status"] == "done"
+    assert speaker.calls == []
+
+
+def test_create_voiceover_needs_text_or_sound(tmp_path: Path, image: Path) -> None:
+    with make_client(tmp_path, FakeTranscriber([])) as client:
+        response = client.post(
+            "/api/voiceovers", files={"image": ("quote.jpg", image.read_bytes())}
+        )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Добавь текст для озвучки"
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+def test_create_voiceover_keeps_the_background_piece(tmp_path: Path, image: Path) -> None:
+    with make_client(tmp_path, FakeTranscriber([])) as client:
+        job = post_voiceover(client, image, "Hi", background_start="1.5", background_end="4").json()
+    assert (job["clip_start"], job["clip_end"]) == (1.5, 4)
+
+
+def test_create_voiceover_rejects_a_backwards_background_piece(tmp_path: Path, image: Path) -> None:
+    with make_client(tmp_path, FakeTranscriber([])) as client:
+        response = post_voiceover(client, image, "Hi", background_start="4", background_end="2")
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Конец должен быть позже начала"
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+def test_create_voiceover_remembers_captions(tmp_path: Path, image: Path) -> None:
+    with make_client(tmp_path, FakeTranscriber([])) as client:
+        assert post_voiceover(client, image, "Hi", captions="true").json()["captions"] is True
+
+
 def test_create_voiceover_rejects_unsupported_image(tmp_path: Path, image: Path) -> None:
     with make_client(tmp_path, FakeTranscriber([])) as client:
         response = client.post(

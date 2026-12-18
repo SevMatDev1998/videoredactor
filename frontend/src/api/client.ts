@@ -127,15 +127,22 @@ function appendMusic(body: FormData, music: MusicChoice | null) {
 }
 
 export function createVoiceover(
-  image: File,
-  text: string,
-  voice: Voice,
+  background: File,
+  speech: { text: string; voice: Voice } | { sound: File },
+  captions: boolean,
   music: MusicChoice | null,
+  piece: TimeRange = {},
 ): Promise<Job> {
   const body = new FormData()
-  body.append('image', image)
-  body.append('text', text)
-  body.append('voice', voice)
+  body.append('image', background)
+  if (piece.start !== undefined) body.append('background_start', String(piece.start))
+  if (piece.end !== undefined) body.append('background_end', String(piece.end))
+  if ('sound' in speech) body.append('sound', speech.sound)
+  else {
+    body.append('text', speech.text)
+    body.append('voice', speech.voice)
+  }
+  body.append('captions', String(captions))
   appendMusic(body, music)
   return requestJob('/api/voiceovers', { method: 'POST', body })
 }

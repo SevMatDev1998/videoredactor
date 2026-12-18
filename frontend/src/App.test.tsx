@@ -272,9 +272,9 @@ test('opens the voiceover page from the menu', async () => {
   const user = userEvent.setup()
   renderApp()
 
-  expect(screen.getByLabelText('Картинка для озвучки')).not.toBeVisible()
+  expect(screen.getByLabelText('Фон для ролика')).not.toBeVisible()
   await user.click(screen.getByRole('link', { name: 'Озвучка' }))
-  expect(screen.getByLabelText('Картинка для озвучки')).toBeVisible()
+  expect(screen.getByLabelText('Фон для ролика')).toBeVisible()
 })
 
 test('opens a downloaded YouTube video on the clip page', async () => {
@@ -328,7 +328,7 @@ test.each([
   ['/audio', 'Видео в аудио', 'Вытаскивает звук из видео'],
   ['/reel', 'Ролик с фото', 'на экране фото человека'],
   ['/clip', 'Отрывок с субтитрами', 'Вырезает кусок из длинного видео'],
-  ['/voiceover', 'Озвучка цитаты', 'Голос читает твой английский текст'],
+  ['/voiceover', 'Озвучка цитаты', 'Голос берется из другого видео'],
   ['/youtube', 'Скачать видео', 'Скачивает видео или звук с YouTube или Instagram'],
   ['/cleanup', 'Чистка видео', 'Сам находит в видео надписи и лого'],
   ['/split', 'Отделить речь от музыки', 'Делит звук на две дорожки'],

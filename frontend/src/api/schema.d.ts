@@ -674,7 +674,10 @@ export interface components {
        * Format: binary
        */
       image: string
-      /** Text */
+      /**
+       * Text
+       * @default
+       */
       text: string
       /**
        * Voice
@@ -682,6 +685,17 @@ export interface components {
        * @enum {string}
        */
       voice: 'kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male'
+      /** Sound */
+      sound?: string | null
+      /**
+       * Captions
+       * @default false
+       */
+      captions: boolean
+      /** Background Start */
+      background_start?: number | null
+      /** Background End */
+      background_end?: number | null
       /** Music */
       music?: string | null
       /**
@@ -932,6 +946,11 @@ export interface components {
        * @default false
        */
       remove_music: boolean
+      /**
+       * Captions
+       * @default false
+       */
+      captions: boolean
     }
     /** Region */
     Region: {

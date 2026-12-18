@@ -153,6 +153,7 @@ class JobStore:
         music_end: float | None = None,
         branded: bool = False,
         remove_music: bool = False,
+        captions: bool = False,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -184,6 +185,7 @@ class JobStore:
             music_end=music_end,
             branded=branded,
             remove_music=remove_music,
+            captions=captions,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -272,7 +274,7 @@ class JobRunner:
                 self._store.update(job_id, status="done", progress=1.0)
                 return
             if job.kind == "voiceover":
-                self._make_voiceover(job, media, audio, self._music(job, music))
+                self._make_voiceover(job, media, image, audio, self._music(job, music))
                 return
             if job.kind == "edit" and job.clip_start is not None and job.clip_end is not None:
                 self._make_edit(job, media, audio, self._music(job, music))
@@ -425,16 +427,35 @@ class JobRunner:
 
         self._caption(job, audio, render)
 
-    def _make_voiceover(self, job: Job, picture: Path, audio: Path, music: Music | None) -> None:
-        if self._speaker is None or job.voice is None:
+    def _make_voiceover(
+        self, job: Job, background: Path, sound: Path | None, audio: Path, music: Music | None
+    ) -> None:
+        if sound:
+            extract_audio(sound, audio)
+        elif self._speaker is None or job.voice is None:
             raise SpeechError(NO_SPEAKER_MESSAGE)
-        self._speaker.speak(job.text, job.voice, audio)
+        else:
+            self._speaker.speak(job.text, job.voice, audio)
         self._store.update(job.id, progress=SPEECH_SHARE)
         with wave.open(str(audio), "rb") as speech:
             duration = speech.getnframes() / speech.getframerate()
-        render_reel(
-            picture, audio, None, self.output_path(job), self._render_ffmpeg, music, duration
-        )
+
+        def render(subtitles: Path | None) -> None:
+            render_reel(
+                background,
+                audio,
+                subtitles,
+                self.output_path(job),
+                self._render_ffmpeg,
+                music,
+                duration,
+                (job.clip_start, job.clip_end),
+            )
+
+        if job.captions:
+            self._caption(job, audio, render)
+            return
+        render(None)
         self._store.update(job.id, status="done", progress=1.0)
 
     def _make_clip(

@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from app.cleanup import probe_duration
 from app.diarization import SpeakerTurn
 from app.jobs import (
     ENGLISH_ONLY_MESSAGE,
@@ -388,6 +389,63 @@ def test_worker_fails_voiceover_when_speech_fails(image: Path, tmp_path: Path) -
     assert job.status == "failed"
     assert job.error == "Модель озвучки не найдена"
     assert list(tmp_path.iterdir()) == []
+
+
+def run_sound_over_video(
+    make_media: MakeMedia,
+    work_dir: Path,
+    transcriber: FakeTranscriber,
+    captions: bool,
+    piece: tuple[float | None, float | None] = (None, None),
+) -> tuple[Job, FakeSpeaker]:
+    background = work_dir / "background.mp4"
+    make_media("background.mp4", audio=False, seconds=4).rename(background)
+    sound = work_dir / "sound.mp4"
+    make_media("sound.mp4", seconds=3).rename(sound)
+    store = JobStore()
+    job = store.create(
+        "auto", kind="voiceover", captions=captions, clip_start=piece[0], clip_end=piece[1]
+    )
+    speaker = FakeSpeaker()
+    worker = make_worker(store, transcriber, work_dir, speaker=speaker, render_ffmpeg=RENDER_FFMPEG)
+    worker.start()
+    worker.submit(job.id, background, sound)
+    [result] = wait_finished(store, [job.id])
+    worker.stop()
+    return result, speaker
+
+
+def test_worker_puts_sound_of_one_video_over_another_video(
+    make_media: MakeMedia, tmp_path: Path
+) -> None:
+    job, speaker = run_sound_over_video(make_media, tmp_path, FakeTranscriber([]), False)
+
+    assert job.status == "done"
+    assert speaker.calls == []
+    assert [p.name for p in tmp_path.iterdir()] == [f"{job.id}.mp4"]
+    assert abs(probe_duration(tmp_path / f"{job.id}.mp4") - 3) < 0.3
+
+
+def test_worker_loops_the_chosen_piece_of_the_background(
+    make_media: MakeMedia, tmp_path: Path
+) -> None:
+    job, _ = run_sound_over_video(make_media, tmp_path, FakeTranscriber([]), False, (1.0, 2.0))
+
+    assert job.status == "done"
+    assert [p.name for p in tmp_path.iterdir()] == [f"{job.id}.mp4"]
+    assert abs(probe_duration(tmp_path / f"{job.id}.mp4") - 3) < 0.3
+
+
+@requires_libass
+def test_worker_captions_the_borrowed_sound(make_media: MakeMedia, tmp_path: Path) -> None:
+    transcriber = FakeTranscriber([Segment(start=0, end=0.8, text="Hello")], detected="en")
+
+    job, _ = run_sound_over_video(make_media, tmp_path, transcriber, True)
+
+    assert job.status == "done"
+    assert job.captions is True
+    assert [segment.text for segment in job.segments] == ["Hello"]
+    assert [p.name for p in tmp_path.iterdir()] == [f"{job.id}.mp4"]
 
 
 def tone_file(path: Path, seconds: float = 0.7) -> Path:

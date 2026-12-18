@@ -5,6 +5,7 @@ from typing import NamedTuple
 from app.audio import piece_args
 from app.schemas import Span
 from app.transcription import TranscribedSegment
+from app.uploads import VIDEO_EXTENSIONS
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -204,7 +205,11 @@ def render_reel(
     ffmpeg: str,
     music: Music | None = None,
     duration: float = 0.0,
+    piece: tuple[float | None, float | None] = (None, None),
 ) -> None:
+    if image.suffix.lower() in VIDEO_EXTENSIONS:
+        _render_over_video(image, media, subtitles, target, ffmpeg, music, duration, piece)
+        return
     background = target.with_suffix(".bg.png")
     base = [ffmpeg, "-nostdin", "-loglevel", "error", "-y"]
     graph = [f"[0:v]ass={subtitles.name}[v]" if subtitles else "[0:v]null[v]"]
@@ -260,6 +265,67 @@ def render_reel(
                 "-shortest",
                 "-movflags",
                 "+faststart",
+                str(target.resolve()),
+            ],
+            cwd=subtitles.parent if subtitles else None,
+        )
+    except RenderError:
+        target.unlink(missing_ok=True)
+        raise
+    finally:
+        background.unlink(missing_ok=True)
+
+
+def _render_over_video(
+    video: Path,
+    media: Path,
+    subtitles: Path | None,
+    target: Path,
+    ffmpeg: str,
+    music: Music | None,
+    duration: float,
+    piece: tuple[float | None, float | None],
+) -> None:
+    start, end = piece
+    length = None if end is None else end - (start or 0)
+    background = target.with_suffix(".bg.mp4")
+    captions = f",ass={subtitles.name}" if subtitles else ""
+    graph = [f"{BACKGROUND_FILTER},fps={FPS}{captions}[v]"]
+    if music:
+        graph.append(_audio_graph("[1:a:0]", 2, music, duration))
+    try:
+        _run(
+            [
+                *(ffmpeg, "-nostdin", "-loglevel", "error", "-y"),
+                *piece_args(start, length),
+                *("-i", str(video.resolve()), "-map", "0:v:0", "-an"),
+                *("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"),
+                str(background.resolve()),
+            ]
+        )
+        _run(
+            [
+                ffmpeg,
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-y",
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(background.resolve()),
+                "-i",
+                str(media.resolve()),
+                *_music_input(music),
+                "-filter_complex",
+                ";".join(graph),
+                "-map",
+                "[v]",
+                "-map",
+                "[a]" if music else "1:a:0",
+                "-t",
+                str(duration),
+                *ENCODE_ARGS,
                 str(target.resolve()),
             ],
             cwd=subtitles.parent if subtitles else None,

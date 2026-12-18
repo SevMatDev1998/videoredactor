@@ -144,7 +144,7 @@ def build_router(
             track.unlink(missing_ok=True)
 
     async def save_music(
-        music: UploadFile | None, start: float, end: float | None, *uploaded: Path
+        music: UploadFile | None, start: float, end: float | None, *uploaded: Path | None
     ) -> Path | None:
         if music is None:
             return None
@@ -155,7 +155,8 @@ def build_router(
             return await run_in_threadpool(trim_music, track, start, end)
         except HTTPException:
             for path in uploaded:
-                path.unlink(missing_ok=True)
+                if path:
+                    path.unlink(missing_ok=True)
             raise
 
     async def save_layer(brand: UploadFile | None, *uploaded: Path | None) -> Path | None:
@@ -489,26 +490,42 @@ def build_router(
     @router.post("/voiceovers", status_code=status.HTTP_202_ACCEPTED)
     async def create_voiceover(
         image: Annotated[UploadFile, File()],
-        text: Annotated[str, Form()],
+        text: Annotated[str, Form()] = "",
         voice: Annotated[Voice, Form()] = DEFAULT_VOICE,
+        sound: Annotated[UploadFile | None, File()] = None,
+        captions: Annotated[bool, Form()] = False,
+        background_start: Annotated[float | None, Form()] = None,
+        background_end: Annotated[float | None, Form()] = None,
         music: Annotated[UploadFile | None, File()] = None,
         music_volume: MusicVolume = DEFAULT_MUSIC_VOLUME,
         music_start: Annotated[float, Form()] = 0,
         music_end: Annotated[float | None, Form()] = None,
     ) -> Job:
-        script = text.strip()
-        if not script:
+        script = "" if sound else text.strip()
+        if not sound and not script:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Добавь текст для озвучки")
-        picture = await save(image, IMAGE_EXTENSIONS)
-        track = await save_music(music, music_start, music_end, picture)
+        if background_end is not None:
+            problem = clip_range_error(background_start or 0, background_end)
+            if problem:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        background = await save(image, IMAGE_EXTENSIONS | VIDEO_EXTENSIONS)
+        try:
+            speech = await save(sound) if sound else None
+        except HTTPException:
+            background.unlink(missing_ok=True)
+            raise
+        track = await save_music(music, music_start, music_end, background, speech)
         job = store.create(
-            "en",
+            "auto" if speech else "en",
             kind="voiceover",
             text=script,
-            voice=voice,
+            voice=None if speech else voice,
             music_volume=music_volume if track else None,
+            captions=captions,
+            clip_start=background_start,
+            clip_end=background_end,
         )
-        worker.submit(job.id, picture, music=track)
+        worker.submit(job.id, background, speech, track)
         return job
 
     @router.get("/voices/{voice}/sample", response_class=FileResponse)

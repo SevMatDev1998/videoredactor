@@ -21,7 +21,9 @@ function Page() {
       <MusicPicker music={music} disabled={false} pollIntervalMs={5} />
       <button
         disabled={!music.ready}
-        onClick={() => void createVoiceover(picture, 'Hi', 'kokoro-male', music.choice)}
+        onClick={() =>
+          void createVoiceover(picture, { text: 'Hi', voice: 'kokoro-male' }, false, music.choice)
+        }
       >
         Отправить
       </button>

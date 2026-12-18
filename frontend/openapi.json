@@ -1431,7 +1431,8 @@
           },
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "default": ""
           },
           "voice": {
             "type": "string",
@@ -1443,6 +1444,46 @@
             ],
             "title": "Voice",
             "default": "kokoro-female"
+          },
+          "sound": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sound"
+          },
+          "captions": {
+            "type": "boolean",
+            "title": "Captions",
+            "default": false
+          },
+          "background_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background Start"
+          },
+          "background_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background End"
           },
           "music": {
             "anyOf": [
@@ -1483,8 +1524,7 @@
         },
         "type": "object",
         "required": [
-          "image",
-          "text"
+          "image"
         ],
         "title": "Body_create_voiceover_api_voiceovers_post"
       },
@@ -2074,6 +2114,11 @@
           "remove_music": {
             "type": "boolean",
             "title": "Remove Music",
+            "default": false
+          },
+          "captions": {
+            "type": "boolean",
+            "title": "Captions",
             "default": false
           }
         },
