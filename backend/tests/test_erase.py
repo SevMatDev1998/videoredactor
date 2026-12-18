@@ -82,6 +82,25 @@ def test_glyphs_cover_the_letters_and_not_the_whole_box() -> None:
     assert mask[inside].mean() < 0.6
 
 
+def test_glyphs_cover_the_dark_shadow_under_the_letters() -> None:
+    clean = background(0, moving=True)
+    picture = Image.fromarray(clean)
+    font = ImageFont.load_default(size=34)
+    draw = ImageDraw.Draw(picture)
+    draw.text((BOX[0] + 12, BOX[1] + 10), "Time", fill="black", font=font)
+    draw.text((BOX[0] + 8, BOX[1] + 6), "Time", fill="white", font=font)
+    frame = np.asarray(picture)
+    inside = np.zeros((HEIGHT, WIDTH), bool)
+    x0, y0, x1, y1 = BOX
+    inside[y0:y1, x0:x1] = True
+
+    mask = glyphs(frame, inside, WHITE, y1 - y0)
+
+    shadow = (frame.max(axis=2) < 20) & inside
+    assert shadow.sum() > 50
+    assert mask[shadow].mean() > 0.95
+
+
 def test_letters_on_a_still_picture_get_the_real_background_back(tmp_path: Path) -> None:
     source, clean = make_video(tmp_path, moving=False)
     target = tmp_path / "out.mp4"

@@ -21,6 +21,8 @@ INSIDE_SHARE = 0.6
 PRESENT_SHARE = 0.05
 BUSY_SHARE = 0.6
 HALO_SHARE = 0.08
+SHADOW_SHARE = 0.25
+SHADOW_CONTRAST = 12.0
 MIN_HALO = 2
 MIN_SPECK = 6
 NEIGHBOR_SECONDS = 1.0
@@ -103,8 +105,10 @@ def glyphs(frame: Frame, inside: Mask, color: Color, height: int) -> Mask:
     found = np.isin(labels, keep)
     if found.sum() > BUSY_SHARE * inside[window].sum():
         return inside
+    near = ndimage.binary_dilation(found, iterations=max(MIN_HALO, round(height * SHADOW_SHARE)))
+    shadow = near & (_lift(frame[window], height) < -SHADOW_CONTRAST)
     radius = max(MIN_HALO, round(height * HALO_SHARE))
-    mask[window] = ndimage.binary_dilation(found, iterations=radius)
+    mask[window] = ndimage.binary_dilation(found | shadow, iterations=radius)
     return mask
 
 
