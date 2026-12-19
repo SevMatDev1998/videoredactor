@@ -25,7 +25,7 @@ from app.schemas import (
 from app.separation import Sound
 from app.transcription import ProgressCallback, TranscribedSegment, Transcript
 from app.tts import Phrase, SpeechError, ignore_progress, write_wav
-from app.youtube import DownloadError, Progress
+from app.youtube import Downloaded, DownloadError, Progress
 
 MakeMedia = Callable[..., Path]
 
@@ -129,9 +129,16 @@ def upload(name: str, data: bytes) -> UploadFile:
 def make_media(tmp_path_factory: pytest.TempPathFactory) -> MakeMedia:
     media_dir = tmp_path_factory.mktemp("media")
 
-    def make(name: str, *, audio: bool = True, silent: bool = False, seconds: int = 1) -> Path:
+    def make(
+        name: str,
+        *,
+        audio: bool = True,
+        silent: bool = False,
+        seconds: int = 1,
+        size: str = "64x64",
+    ) -> Path:
         path = media_dir / name
-        video = ["-f", "lavfi", "-i", f"testsrc=size=64x64:rate=5:duration={seconds}"]
+        video = ["-f", "lavfi", "-i", f"testsrc=size={size}:rate=5:duration={seconds}"]
         sound_source = "anullsrc=r=16000:cl=mono" if silent else "sine=frequency=440"
         sound = ["-f", "lavfi", "-t", str(seconds), "-i", sound_source] if audio else []
         codecs = ["-c:v", "mpeg4"] + (["-c:a", "aac"] if audio else [])
@@ -167,18 +174,35 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 class FakeDownloader:
-    def __init__(self, source: Path | None = None, error: DownloadError | None = None) -> None:
+    def __init__(
+        self,
+        source: Path | None = None,
+        error: DownloadError | None = None,
+        sharp: Path | None = None,
+        sharp_error: DownloadError | None = None,
+    ) -> None:
         self.source = source
         self.error = error
+        self.sharp = sharp
+        self.sharp_error = sharp_error
         self.calls: list[tuple[str, DownloadMode]] = []
+        self.pieces: list[tuple[str, float, float]] = []
 
-    def download(self, url: str, mode: DownloadMode, target: Path, progress: Progress) -> str:
+    def download(
+        self, url: str, mode: DownloadMode, target: Path, progress: Progress
+    ) -> Downloaded:
         self.calls.append((url, mode))
         if self.error:
             raise self.error
         progress(0.5)
         target.write_bytes(self.source.read_bytes() if self.source else b"audio")
-        return "Me at the zoo: part 1/2"
+        return Downloaded("Me at the zoo: part 1/2", 1080 if self.sharp else None)
+
+    def download_piece(self, url: str, start: float, end: float, target: Path) -> None:
+        self.pieces.append((url, start, end))
+        if self.sharp_error:
+            raise self.sharp_error
+        target.write_bytes(self.sharp.read_bytes() if self.sharp else b"")
 
 
 class FakeTextDetector:

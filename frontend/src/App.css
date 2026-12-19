@@ -361,6 +361,7 @@ progress::-moz-progress-bar {
 
 .crop {
   position: absolute;
+  z-index: 1;
   overflow: hidden;
   border-radius: 12px;
   pointer-events: none;
@@ -769,6 +770,35 @@ progress::-moz-progress-bar {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: start;
   gap: 20px 32px;
+}
+
+.editor--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor--wide .editor__player {
+  position: static;
+}
+
+.editor--wide .editor__player .clip__player {
+  max-height: 80vh;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-controls input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-controls__time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .editor__header {

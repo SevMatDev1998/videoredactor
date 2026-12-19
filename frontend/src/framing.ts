@@ -8,13 +8,14 @@ export interface Size {
 export const OUTPUT_WIDTH = 1080
 export const ZOOM_LIMITS = { min: 1, max: 2 }
 const ASPECT = 9 / 16
-const SMALLEST_BOX = 0.25
+const SMALLEST_SOURCE_WIDTH = 540
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
 function boxOfWidth(size: Size, width: number, center: { x: number; y: number }): Rect {
   const largest = Math.min(1, (size.height * ASPECT) / size.width)
-  const w = clamp(width, SMALLEST_BOX * largest, largest)
+  const smallest = Math.min(SMALLEST_SOURCE_WIDTH / size.width, largest)
+  const w = clamp(width, smallest, largest)
   const h = (w * size.width) / ASPECT / size.height
   return {
     x: clamp(center.x - w / 2, 0, 1 - w),
@@ -38,6 +39,12 @@ export function moveBox(box: Rect, dx: number, dy: number): Rect {
 
 export function resizeBox(box: Rect, size: Size, width: number): Rect {
   return boxOfWidth(size, width, { x: box.x + box.w / 2, y: box.y + box.h / 2 })
+}
+
+export function sharperSize(size: Size, bestHeight: number | null | undefined): Size {
+  if (!bestHeight || bestHeight <= size.height) return size
+  const scale = bestHeight / size.height
+  return { width: size.width * scale, height: bestHeight }
 }
 
 export function sourceWidth(frame: Frame, zoom: number, crop: Rect | null, size: Size): number {

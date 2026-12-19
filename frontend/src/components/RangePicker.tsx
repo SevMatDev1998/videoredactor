@@ -1,5 +1,6 @@
-import { useRef, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { formatClock, readRange, type RangeText } from '../format'
+import { PlayerControls } from './PlayerControls'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
   disabled: boolean
   audio?: boolean
   children?: ReactNode
+  framing?: boolean
   onChange: (value: RangeText) => void
   onVideo?: (video: HTMLVideoElement) => void
 }
@@ -18,11 +20,17 @@ export function RangePicker({
   disabled,
   audio = false,
   children,
+  framing = false,
   onChange,
   onVideo,
 }: Props) {
   const { t } = useTranslation()
   const player = useRef<HTMLMediaElement>(null)
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null)
+  const attachVideo = useCallback((element: HTMLVideoElement | null) => {
+    player.current = element
+    setVideo(element)
+  }, [])
   const { range, problem } = readRange(value)
 
   const takeWhole = () => {
@@ -52,11 +60,9 @@ export function RangePicker({
       {src && !audio && (
         <div className="clip__stage">
           <video
-            ref={(element) => {
-              player.current = element
-            }}
+            ref={attachVideo}
             className="clip__player"
-            controls
+            controls={!framing}
             src={src}
             aria-label={t('common.sourceVideo')}
             onLoadedMetadata={(event) => onVideo?.(event.currentTarget)}
@@ -64,6 +70,7 @@ export function RangePicker({
           {children}
         </div>
       )}
+      {src && framing && video && <PlayerControls video={video} />}
 
       <div className="clip__range">
         <label className="field">

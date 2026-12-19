@@ -966,6 +966,8 @@ export interface components {
              */
             zoom: number;
             crop?: components["schemas"]["Rect"] | null;
+            /** Best Height */
+            best_height?: number | null;
         };
         /** Rect */
         Rect: {

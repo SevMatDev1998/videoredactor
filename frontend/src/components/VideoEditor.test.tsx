@@ -459,3 +459,30 @@ test('opens the saved reel with its frame', async () => {
   expect(screen.getByLabelText('Зум')).toHaveValue('125')
   expect(screen.getByText(/самым крупным лицом/)).toBeInTheDocument()
 })
+
+test('stops at the start of the piece and moves the controls away for the manual box', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse({ ...downloaded, best_height: 2160 }, 202))
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  const player = (await loadVideo(user)) as HTMLVideoElement
+  const pause = vi.spyOn(player, 'pause').mockImplementation(() => undefined)
+  showWideVideo(player)
+  await user.type(screen.getByLabelText('Начало'), '1:39')
+  await user.type(screen.getByLabelText('Конец'), '2:11')
+
+  expect(player).toHaveAttribute('controls')
+  expect(screen.getByText('Исходник: 1920x1080')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Как поставить видео в кадр'), 'manual')
+
+  expect(pause).toHaveBeenCalled()
+  expect(player.currentTime).toBe(99)
+  expect(player).not.toHaveAttribute('controls')
+  expect(screen.getByRole('button', { name: 'Пуск' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Время в видео')).toBeInTheDocument()
+  expect(screen.getByText(/возьмем 2160p/)).toBeInTheDocument()
+  expect(document.querySelector('.editor--wide')).not.toBeNull()
+
+  await user.selectOptions(screen.getByLabelText('Как поставить видео в кадр'), 'fill')
+  expect(player).toHaveAttribute('controls')
+  expect(document.querySelector('.editor--wide')).toBeNull()
+})

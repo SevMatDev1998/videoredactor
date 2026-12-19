@@ -100,6 +100,7 @@ class Job(BaseModel):
     frame: Frame = "fit"
     zoom: float = 1.0
     crop: Rect | None = None
+    best_height: int | None = None
 
 
 class Brand(BaseModel):

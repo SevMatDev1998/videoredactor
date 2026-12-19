@@ -7,10 +7,12 @@ from app.youtube import (
     REFUSED_MESSAGE,
     DownloadError,
     YtDlpDownloader,
+    best_height,
     describe_failure,
     ensure_h264,
     import_video,
     is_supported_url,
+    piece_options,
     ydl_options,
 )
 
@@ -56,6 +58,31 @@ def test_video_options_prefer_h264_mp4_up_to_1080p(tmp_path: Path) -> None:
     assert options["format_sort"] == ["res:1080", "vcodec:h264", "acodec:m4a"]
     assert options["noplaylist"] is True
     assert options["postprocessors"] == [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
+
+
+def test_piece_options_take_only_the_range_in_the_best_quality(tmp_path: Path) -> None:
+    options = piece_options(tmp_path / "piece.mp4", 99.0, 131.5)
+
+    assert options["format"] == "bv*[height<=2160]+ba/b[height<=2160]/b"
+    assert options["format_sort"] == ["res:2160", "acodec:m4a"]
+    assert options["force_keyframes_at_cuts"] is True
+    assert list(options["download_ranges"]({}, None)) == [{"start_time": 99.0, "end_time": 131.5}]
+
+
+@pytest.mark.parametrize(
+    ("formats", "height"),
+    [
+        ([{"height": 1080, "vcodec": "avc1"}, {"height": 2160, "vcodec": "vp9"}], 2160),
+        ([{"height": 4320, "vcodec": "av01"}], 2160),
+        ([{"height": 720, "vcodec": "avc1"}, {"vcodec": "none", "acodec": "mp4a"}], 720),
+        ([{"vcodec": "none"}], None),
+        ([], None),
+    ],
+)
+def test_best_height_is_the_sharpest_video_we_would_take(
+    formats: list[dict[str, object]], height: int | None
+) -> None:
+    assert best_height({"formats": formats}) == height
 
 
 def test_audio_options_extract_m4a(tmp_path: Path) -> None:

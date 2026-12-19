@@ -24,7 +24,7 @@ from app.dubbing import Line, dub, narrate
 from app.editor import Drafts, Speech
 from app.erase import erase_video
 from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
-from app.inpaint import Inpainter
+from app.inpaint import Inpainter, probe_video
 from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
     CleanMode,
@@ -425,12 +425,14 @@ class JobRunner:
             self._store.update(job.id, progress=min(progress, 1.0) * 0.99)
 
         try:
-            title = self._downloader.download(job.source_url, job.download_mode, target, report)
+            found = self._downloader.download(job.source_url, job.download_mode, target, report)
         except DownloadError:
             for leftover in self._work_dir.glob(f"{job.id}.*"):
                 leftover.unlink(missing_ok=True)
             raise
-        self._store.update(job.id, status="done", progress=1.0, title=title)
+        self._store.update(
+            job.id, status="done", progress=1.0, title=found.title, best_height=found.best_height
+        )
 
     def _make_reel(self, job: Job, media: Path, image: Path, audio: Path) -> None:
         def render(subtitles: Path) -> None:
@@ -604,10 +606,16 @@ class JobRunner:
         self, job: Job, media: Path, piece: Path, drafts: Drafts, share: tuple[float, float]
     ) -> Path:
         start, end = job.clip_start or 0.0, job.clip_end or 0.0
-        ready = drafts.path(".mp4", "clean", start, end, job.clean_mode, job.text_reader)
+        url = self._sharper_source(job, media)
+        mark = ["sharp"] if url else []
+        ready = drafts.path(".mp4", "clean", start, end, job.clean_mode, job.text_reader, *mark)
         if job.clean and ready.is_file():
             return ready
-        cut_video(media, start, end - start, piece, self._render_ffmpeg)
+        sharp = self._sharp_piece(job, url, drafts) if url else None
+        if sharp:
+            piece = sharp
+        else:
+            cut_video(media, start, end - start, piece, self._render_ffmpeg)
         if not job.clean:
             return piece
         cleaned = self._work_dir / f"{job.id}.clean.mp4"
@@ -615,6 +623,31 @@ class JobRunner:
             return self._clean(job, piece, cleaned, *share).replace(ready)
         finally:
             cleaned.unlink(missing_ok=True)
+
+    def _sharper_source(self, job: Job, media: Path) -> str | None:
+        if job.frame == "fit" or self._downloader is None or job.source_job is None:
+            return None
+        source = self._store.get(job.source_job)
+        if source is None or source.source_url is None or source.best_height is None:
+            return None
+        _, height, _, _ = probe_video(media)
+        return source.source_url if source.best_height > height else None
+
+    def _sharp_piece(self, job: Job, url: str, drafts: Drafts) -> Path | None:
+        start, end = job.clip_start or 0.0, job.clip_end or 0.0
+        ready = drafts.path(".mp4", "sharp", start, end)
+        if ready.is_file():
+            return ready
+        loading = self._work_dir / f"{job.id}.sharp.mp4"
+        try:
+            if self._downloader:
+                self._downloader.download_piece(url, start, end, loading)
+                return loading.replace(ready)
+        except DownloadError as exc:
+            logger.warning("job %s: sharp piece failed, using the source: %s", job.id, exc)
+        finally:
+            loading.unlink(missing_ok=True)
+        return None
 
     def _picture(self, job: Job, video: Path, drafts: Drafts, moves: Path) -> str:
         if job.frame == "fit":
@@ -626,12 +659,10 @@ class JobRunner:
         return picture(shot, job.frame, job.zoom, job.crop, moves)
 
     def _shot(self, job: Job, video: Path, drafts: Drafts, faces: bool) -> Shot:
-        with_faces = drafts.path(".json", "shot", job.clip_start, job.clip_end, True)
-        known = (
-            [with_faces]
-            if faces
-            else [with_faces, drafts.path(".json", "shot", job.clip_start, job.clip_end, False)]
-        )
+        width, height, _, _ = probe_video(video)
+        key = ("shot", job.clip_start, job.clip_end, width, height)
+        with_faces = drafts.path(".json", *key, True)
+        known = [with_faces] if faces else [with_faces, drafts.path(".json", *key, False)]
         for ready in known:
             if ready.is_file():
                 return Shot.model_validate_json(ready.read_text(encoding="utf-8"))

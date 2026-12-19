@@ -2175,6 +2175,17 @@
                 "type": "null"
               }
             ]
+          },
+          "best_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Height"
           }
         },
         "type": "object",

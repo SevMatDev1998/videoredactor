@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { moveBox, resizeBox, sourceWidth, startBox } from './framing'
+import { moveBox, resizeBox, sharperSize, sourceWidth, startBox } from './framing'
 
 const WIDE = { width: 1920, height: 1080 }
 const TALL = { width: 1080, height: 1920 }
@@ -25,8 +25,8 @@ test('moves the box but keeps it inside the video', () => {
 })
 
 test('resizes the box around its center in nine by sixteen', () => {
-  const box = resizeBox(startBox(WIDE), WIDE, 0.1)
-  expect(box.w).toBeCloseTo(0.1)
+  const box = resizeBox(startBox(WIDE), WIDE, 0.3)
+  expect(box.w).toBeCloseTo(0.3)
   expect((box.w * WIDE.width) / (box.h * WIDE.height)).toBeCloseTo(9 / 16)
   expect(box.x + box.w / 2).toBeCloseTo(0.5)
   expect(box.y + box.h / 2).toBeCloseTo(0.5)
@@ -38,8 +38,19 @@ test('never grows the box beyond the video', () => {
   expect(box.w * WIDE.width).toBeCloseTo(607.5)
 })
 
-test('never shrinks the box to nothing', () => {
-  expect(resizeBox(startBox(WIDE), WIDE, 0).w).toBeGreaterThan(0.05)
+test('never shrinks the box below 540 px of the video', () => {
+  expect(resizeBox(startBox(WIDE), WIDE, 0).w * WIDE.width).toBeCloseTo(540)
+})
+
+test('keeps a small video whole when the box cannot be that wide', () => {
+  const small = { width: 640, height: 360 }
+  expect(resizeBox(startBox(small), small, 0).w * small.width).toBeCloseTo(202.5)
+})
+
+test('crops from the sharper download when the site has one', () => {
+  expect(sourceWidth('fill', 1, null, sharperSize(WIDE, 2160))).toBeCloseTo(1215)
+  expect(sharperSize(WIDE, 1080)).toEqual(WIDE)
+  expect(sharperSize(WIDE, null)).toEqual(WIDE)
 })
 
 test.each([

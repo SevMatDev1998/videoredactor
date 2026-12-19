@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Frame, Rect } from '../api/client'
-import { OUTPUT_WIDTH, ZOOM_LIMITS, sourceWidth, type Size } from '../framing'
+import { OUTPUT_WIDTH, ZOOM_LIMITS, sharperSize, sourceWidth, type Size } from '../framing'
 
 const FRAMES: Frame[] = ['fit', 'fill', 'face', 'manual']
 
@@ -9,6 +9,7 @@ interface Props {
   zoom: number
   crop: Rect | null
   size: Size | null
+  bestHeight: number | null
   disabled: boolean
   onFrameChange: (frame: Frame) => void
   onZoomChange: (zoom: number) => void
@@ -19,13 +20,15 @@ export function FramePicker({
   zoom,
   crop,
   size,
+  bestHeight,
   disabled,
   onFrameChange,
   onZoomChange,
 }: Props) {
   const { t } = useTranslation()
   const manual = frame === 'manual'
-  const width = size ? sourceWidth(frame, zoom, crop, size) : null
+  const sharper = size && frame !== 'fit' ? sharperSize(size, bestHeight) : size
+  const width = size && sharper ? sourceWidth(frame, zoom, crop, sharper) : null
   return (
     <>
       <label className="field">
@@ -57,6 +60,10 @@ export function FramePicker({
             onChange={(event) => onZoomChange(Number(event.target.value) / 100)}
           />
         </label>
+      )}
+      {size && <p className="status">{t('frame.source', { width: size.width, height: size.height })}</p>}
+      {size && sharper && sharper.height > size.height && (
+        <p className="status">{t('frame.sharper', { height: sharper.height })}</p>
       )}
       {frame === 'face' && <p className="status">{t('frame.faceHint')}</p>}
       {manual && <p className="status">{t('frame.manualHint')}</p>}

@@ -11,7 +11,7 @@ from app.editor import EditorProject
 from app.remote import FileTable
 from app.schemas import Segment
 from app.uploads import remove_older_than
-from app.youtube import UNREADABLE_VIDEO_MESSAGE
+from app.youtube import UNREADABLE_VIDEO_MESSAGE, DownloadError
 from tests.conftest import (
     RENDER_FFMPEG,
     FakeDownloader,
@@ -25,7 +25,13 @@ from tests.conftest import (
     QuarterSeparator,
     requires_libass,
 )
-from tests.test_api import finish_download, make_client, post_edit, wait_for_status
+from tests.test_api import (
+    YOUTUBE_URL,
+    finish_download,
+    make_client,
+    post_edit,
+    wait_for_status,
+)
 from tests.test_framing import frame_size
 from tests.test_separation import read_sound
 
@@ -41,6 +47,7 @@ class Studio:
         self.inpainter = GrayInpainter()
         self.separator = QuarterSeparator()
         self.faces = FakeFaceDetector()
+        self.downloader = FakeDownloader(video)
         self._tmp_path = tmp_path
         self._video = video
 
@@ -49,7 +56,7 @@ class Studio:
             self._tmp_path,
             self.transcriber,
             speaker=self.speaker,
-            downloader=FakeDownloader(self._video),
+            downloader=self.downloader,
             text_detector=self.detector,
             inpainter=self.inpainter,
             separator=self.separator,
@@ -257,6 +264,45 @@ def test_refuses_a_frame_it_cannot_make(studio: Studio, extra: dict[str, str]) -
         source = finish_download(client)["id"]
         response = post_edit(client, source, **extra)
     assert response.status_code == 422
+
+
+@requires_libass
+def test_a_cropped_reel_takes_the_sharper_piece_once(studio: Studio, make_media: MakeMedia) -> None:
+    studio.downloader.sharp = make_media("sharp.mp4", seconds=3, size="128x128")
+    with studio.open() as client:
+        source = finish_download(client)
+        assert source["best_height"] == 1080
+        finish_edit(client, source["id"])
+        assert studio.downloader.pieces == []
+        finish_edit(client, source["id"], frame="fill")
+        finish_edit(client, source["id"], frame="face", zoom="1.5")
+        finish_edit(client, source["id"], frame="fill", clean="true")
+    assert studio.downloader.pieces == [(YOUTUBE_URL, 0.0, 2.0)]
+    assert len(studio.transcriber.calls) == 1
+
+
+@requires_libass
+def test_a_refused_sharp_piece_still_makes_the_reel(studio: Studio, make_media: MakeMedia) -> None:
+    studio.downloader.sharp = make_media("sharp.mp4", seconds=3, size="128x128")
+    studio.downloader.sharp_error = DownloadError("refused")
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, frame="fill")
+    assert len(studio.downloader.pieces) == 1
+
+
+@requires_libass
+def test_an_uploaded_video_is_never_downloaded_again(studio: Studio, make_media: MakeMedia) -> None:
+    studio.downloader.sharp = make_media("sharp.mp4", seconds=3, size="128x128")
+    with studio.open() as client:
+        response = client.post(
+            "/api/sources",
+            files={"video": ("mine.mp4", make_media("mine.mp4", seconds=3).read_bytes())},
+        )
+        source = wait_for_status(client, response.json()["id"], {"done", "failed"})
+        assert source["best_height"] is None
+        finish_edit(client, source["id"], frame="fill")
+    assert studio.downloader.pieces == []
 
 
 @requires_libass

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import {
   createDownload,
@@ -15,6 +15,7 @@ import {
 } from '../api/client'
 import { EMPTY_RANGE, exactClock, readRange, toRangeText, type RangeText } from '../format'
 import { startBox, type Size } from '../framing'
+import { holdAt } from '../player'
 import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
@@ -113,6 +114,10 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const end = range?.end
   const manual = frame === 'manual'
   const box = manual ? (crop ?? (size ? startBox(size) : null)) : null
+
+  useEffect(() => {
+    if (manual && player) holdAt(player, start ?? 0)
+  }, [manual, player, start])
 
   const watchVideo = (video: HTMLVideoElement) => {
     setPlayer(video)
@@ -231,7 +236,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   }
 
   return (
-    <section className="editor">
+    <section className={`editor${manual ? ' editor--wide' : ''}`}>
       <div className="editor__header">
         <p className="youtube__title">{source.title}</p>
         <div className="editor__reel">
@@ -251,6 +256,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           disabled={busy}
           onChange={setRangeText}
           onVideo={watchVideo}
+          framing={manual}
         >
           {box && player && size && (
             <CropBox video={player} size={size} box={box} disabled={busy} onChange={setCrop} />
@@ -305,6 +311,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
               zoom={zoom}
               crop={box}
               size={size}
+              bestHeight={source.best_height ?? null}
               disabled={busy}
               onFrameChange={setFrame}
               onZoomChange={setZoom}
