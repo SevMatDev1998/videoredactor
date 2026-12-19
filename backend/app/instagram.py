@@ -13,6 +13,7 @@ API = f"https://graph.facebook.com/{VERSION}"
 UPLOAD_API = f"https://rupload.facebook.com/ig-api-upload/{VERSION}"
 UPLOAD_TIMEOUT_SECONDS = 300
 UPLOAD_CHUNK_BYTES = 256 * 1024
+UPLOAD_ATTEMPTS = 3
 UPLOAD_SHARE = 0.5
 POLL_SECONDS = 10
 POLL_ATTEMPTS = 60
@@ -109,8 +110,7 @@ class InstagramClient:
         container = {"media_type": target.upper(), "upload_type": "resumable"}
         if target == "reels" and caption:
             container["caption"] = caption
-        container_id = self._created(self._send("POST", f"{user_id}/media", json=container))
-        self._upload(video, container_id, on_progress)
+        container_id = self._uploaded(video, f"{user_id}/media", container, on_progress)
         self._wait_until_processed(container_id, on_progress)
         try:
             response = self._request(
@@ -123,6 +123,20 @@ class InstagramClient:
         media_id = self._created(self._accepted(response))
         on_progress(1.0)
         return self._permalink(media_id)
+
+    def _uploaded(
+        self, video: Path, path: str, container: dict[str, str], on_progress: ProgressCallback
+    ) -> str:
+        for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+            container_id = self._created(self._send("POST", path, json=container))
+            try:
+                self._upload(video, container_id, on_progress)
+                return container_id
+            except InstagramError:
+                if attempt == UPLOAD_ATTEMPTS:
+                    raise
+                time.sleep(self._poll_seconds)
+        raise InstagramError(UPLOAD_MESSAGE)
 
     def _upload(self, video: Path, container_id: str, on_progress: ProgressCallback) -> None:
         size = video.stat().st_size

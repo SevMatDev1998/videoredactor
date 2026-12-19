@@ -9,6 +9,7 @@ from app.instagram import (
     NO_ACCOUNT_MESSAGE,
     PUBLISH_UNKNOWN_MESSAGE,
     TOO_SLOW_MESSAGE,
+    UPLOAD_ATTEMPTS,
     UPLOAD_MESSAGE,
     InstagramClient,
     InstagramError,
@@ -122,7 +123,19 @@ def test_does_not_publish_after_a_failed_upload(video: Path, reply: Reply) -> No
     graph = FakeGraph(upload=reply)
     with pytest.raises(InstagramError, match=UPLOAD_MESSAGE):
         connect(graph).publish(video, "reels", "", lambda _: None)
+    assert len(graph.sent("upload")) == UPLOAD_ATTEMPTS
     assert graph.sent("media_publish") == []
+
+
+def test_retries_an_upload_that_instagram_failed_to_process(video: Path) -> None:
+    failed = httpx.Response(400, json={"debug_info": {"type": "ProcessingFailedError"}})
+    graph = FakeGraph(upload=[failed, failed, ok(success=True)])
+
+    link = connect(graph).publish(video, "reels", "Hello", lambda _: None)
+
+    assert link == "https://www.instagram.com/reel/abc/"
+    assert len(graph.sent("media")) == 3
+    assert len(graph.sent("media_publish")) == 1
 
 
 def test_shows_why_instagram_refused_the_video(video: Path) -> None:
