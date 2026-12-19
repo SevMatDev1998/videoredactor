@@ -191,6 +191,15 @@ class FakeTextDetector:
         return [Box(0.1, 0.7, 0.4, 0.1, self.text)] if self.frames <= 2 else []
 
 
+class FakeFaceDetector:
+    def __init__(self) -> None:
+        self.frames = 0
+
+    def detect(self, image: Path) -> list[Box]:
+        self.frames += 1
+        return [Box(0.6, 0.2, 0.2, 0.3)]
+
+
 class GrayInpainter:
     def __init__(self) -> None:
         self.calls = 0

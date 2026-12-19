@@ -19,6 +19,7 @@ from app.cleanup import RapidTextDetector, TextDetector, VisionTextDetector
 from app.config import Settings, get_settings
 from app.diarization import Diarizer, PyannoteDiarizer
 from app.editor import EditorProject
+from app.framing import FaceDetector, YunetFaceDetector
 from app.inpaint import Inpainter, LamaInpainter
 from app.instagram import InstagramClient
 from app.jobs import SHUTDOWN_MESSAGE, JobQueue, JobRunner, JobStore, JobWorker
@@ -105,6 +106,7 @@ def build_runner(
     text_detectors: Mapping[TextReader, TextDetector] | None = None,
     inpainter: Inpainter | None = None,
     separator: VoiceSeparator | None = None,
+    face_detector: FaceDetector | None = None,
 ) -> JobRunner:
     return JobRunner(
         store,
@@ -118,6 +120,7 @@ def build_runner(
         text_detectors=text_detectors or default_text_detectors(settings),
         inpainter=inpainter or LamaInpainter(settings.lama_model),
         separator=separator or RoformerSeparator(),
+        face_detector=face_detector or YunetFaceDetector(settings.face_model),
     )
 
 
@@ -137,6 +140,7 @@ def create_app(
     brands: BrandStore | None = None,
     analytics: GoogleAnalytics | None = None,
     separator: VoiceSeparator | None = None,
+    face_detector: FaceDetector | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     jobs_dir = settings.work_dir / JOBS_DIR
@@ -159,6 +163,7 @@ def create_app(
             text_detectors,
             inpainter,
             separator,
+            face_detector,
         )
         worker = JobWorker(runner)
         queue = worker

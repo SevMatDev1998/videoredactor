@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     voice_cache_dir: Path = Path("models/voices")
     chatterbox_python: Path = Path(".venv-tts/bin/python")
     lama_model: Path = Path("models/lama/big-lama.pt")
+    face_model: Path = Path("models/yunet/face_detection_yunet_2023mar.onnx")
     text_readers: list[TextReader] = Field(default_factory=default_text_readers, min_length=1)
     login: str = ""
     password: SecretStr = SecretStr("")

@@ -200,6 +200,8 @@ export function createScan(
 }
 
 export type CleanMode = Job['clean_mode']
+export type Frame = Job['frame']
+export type Rect = components['schemas']['Rect']
 
 export function createCleanup(source: Job, regions: Region[], mode: CleanMode): Promise<Job> {
   const body = new FormData()
@@ -210,7 +212,7 @@ export function createCleanup(source: Job, regions: Region[], mode: CleanMode): 
 }
 
 export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
-  Partial<Pick<Job, 'text_reader' | 'text' | 'remove_music'>>
+  Partial<Pick<Job, 'text_reader' | 'text' | 'remove_music' | 'frame' | 'zoom' | 'crop'>>
 
 export function createEdit(
   source: Job,
@@ -231,6 +233,9 @@ export function createEdit(
   if (options.voice) body.append('voice', options.voice)
   if (options.text) body.append('text', options.text)
   if (options.remove_music) body.append('remove_music', 'true')
+  if (options.frame && options.frame !== 'fit') body.append('frame', options.frame)
+  if (options.zoom && options.zoom !== 1) body.append('zoom', String(options.zoom))
+  if (options.frame === 'manual' && options.crop) body.append('crop', JSON.stringify(options.crop))
   appendMusic(body, music)
   if (brand) body.append('brand', brand)
   return requestJob('/api/edits', { method: 'POST', body })

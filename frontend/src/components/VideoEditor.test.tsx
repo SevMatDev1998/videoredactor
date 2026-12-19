@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { findOpenedJob, renderPage } from '../test/router'
@@ -376,4 +376,86 @@ test('explains a logo that cannot be opened', async () => {
   const broken = new File(['?'], 'mine.png', { type: 'image/png' })
   await user.upload(screen.getByLabelText('Загрузить логотип'), broken)
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось открыть логотип')
+})
+
+function showWideVideo(player: HTMLElement) {
+  Object.defineProperty(player, 'videoWidth', { value: 1920, configurable: true })
+  Object.defineProperty(player, 'videoHeight', { value: 1080, configurable: true })
+  fireEvent.loadedMetadata(player)
+}
+
+test('fills the screen with a zoomed crop and warns about the lost sharpness', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(downloaded, 202))
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  showWideVideo(await loadVideo(user))
+  await user.type(screen.getByLabelText('Начало'), '2')
+  await user.type(screen.getByLabelText('Конец'), '8')
+
+  expect(screen.getByLabelText('Как поставить видео в кадр')).toHaveValue('fit')
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Как поставить видео в кадр'), 'fill')
+  fireEvent.change(screen.getByLabelText('Зум'), { target: { value: '150' } })
+
+  expect(screen.getByRole('status')).toHaveTextContent('остается 405 px')
+  expect(screen.getByText('Заполнить экран, 150%')).toBeInTheDocument()
+  const editFetch = stubFetch(jsonResponse(edit(), 202))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  const body = editFetch.mock.calls[0]?.[1]?.body as FormData
+  expect(body.get('frame')).toBe('fill')
+  expect(body.get('zoom')).toBe('1.5')
+  expect(body.has('crop')).toBe(false)
+})
+
+test('sends the area of the box moved over the player', async () => {
+  const user = userEvent.setup()
+  stubFetch(jsonResponse(downloaded, 202))
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  showWideVideo(await loadVideo(user))
+  await user.type(screen.getByLabelText('Начало'), '2')
+  await user.type(screen.getByLabelText('Конец'), '8')
+
+  expect(screen.queryByRole('group', { name: 'Область кадра' })).not.toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Как поставить видео в кадр'), 'manual')
+  expect(screen.queryByLabelText('Зум')).not.toBeInTheDocument()
+  const area = screen.getByRole('group', { name: 'Область кадра' })
+  area.focus()
+  await user.keyboard('{ArrowRight}{ArrowRight}')
+
+  const editFetch = stubFetch(jsonResponse(edit(), 202))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  const body = editFetch.mock.calls[0]?.[1]?.body as FormData
+  expect(body.get('frame')).toBe('manual')
+  expect(body.has('zoom')).toBe(false)
+  const crop = JSON.parse(String(body.get('crop'))) as { x: number; w: number; h: number }
+  expect(crop.x + crop.w / 2).toBeCloseTo(0.52)
+  expect(crop.h).toBe(1)
+})
+
+test('opens the saved reel with its frame', async () => {
+  const saved = edit({
+    status: 'done',
+    source_job: 'yt1',
+    clip_start: 0,
+    clip_end: 8,
+    frame: 'face',
+    zoom: 1.25,
+  })
+  const answers: Record<string, Response> = {
+    '/api/editor': jsonResponse(saved),
+    '/api/brand': jsonResponse(null),
+    '/api/jobs/yt1': jsonResponse(downloaded),
+  }
+  vi.stubGlobal('fetch', async (url: string) => {
+    const answer = answers[url]
+    if (!answer) throw new Error(url)
+    return answer.clone()
+  })
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+
+  expect(await screen.findByLabelText('Как поставить видео в кадр')).toHaveValue('face')
+  expect(screen.getByLabelText('Зум')).toHaveValue('125')
+  expect(screen.getByText(/самым крупным лицом/)).toBeInTheDocument()
 })

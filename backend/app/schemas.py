@@ -22,6 +22,7 @@ DownloadMode = Literal["video", "audio"]
 Track = Literal["voice", "music"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
+Frame = Literal["fit", "fill", "face", "manual"]
 BrandPlace = Literal["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"]
 BrandName = Annotated[str, Field(max_length=40)]
 BrandSize = Annotated[float, Field(ge=0.08, le=0.25)]
@@ -45,11 +46,14 @@ class Segment(Span):
     translation: str | None = None
 
 
-class Area(BaseModel):
+class Rect(BaseModel):
     x: float
     y: float
     w: float
     h: float
+
+
+class Area(Rect):
     start: float
     end: float
 
@@ -93,6 +97,9 @@ class Job(BaseModel):
     branded: bool = False
     remove_music: bool = False
     captions: bool = False
+    frame: Frame = "fit"
+    zoom: float = 1.0
+    crop: Rect | None = None
 
 
 class Brand(BaseModel):

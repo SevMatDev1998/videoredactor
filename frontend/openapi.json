@@ -1285,6 +1285,35 @@
             "type": "boolean",
             "title": "Remove Music",
             "default": false
+          },
+          "frame": {
+            "type": "string",
+            "enum": [
+              "fit",
+              "fill",
+              "face",
+              "manual"
+            ],
+            "title": "Frame",
+            "default": "fit"
+          },
+          "zoom": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Zoom",
+            "default": 1.0
+          },
+          "crop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop"
           }
         },
         "type": "object",
@@ -2120,6 +2149,32 @@
             "type": "boolean",
             "title": "Captions",
             "default": false
+          },
+          "frame": {
+            "type": "string",
+            "enum": [
+              "fit",
+              "fill",
+              "face",
+              "manual"
+            ],
+            "title": "Frame",
+            "default": "fit"
+          },
+          "zoom": {
+            "type": "number",
+            "title": "Zoom",
+            "default": 1.0
+          },
+          "crop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rect"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2136,6 +2191,34 @@
           "error"
         ],
         "title": "Job"
+      },
+      "Rect": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "w": {
+            "type": "number",
+            "title": "W"
+          },
+          "h": {
+            "type": "number",
+            "title": "H"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Rect"
       },
       "Region": {
         "properties": {

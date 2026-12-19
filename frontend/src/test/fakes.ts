@@ -23,6 +23,8 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     branded: false,
     remove_music: false,
     captions: false,
+    frame: 'fit',
+    zoom: 1,
     error: null,
     ...overrides,
   }

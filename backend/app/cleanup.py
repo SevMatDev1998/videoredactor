@@ -309,12 +309,14 @@ def probe_duration(video: Path) -> float:
         raise CleanupError("Не удалось открыть видео") from exc
 
 
-def _extract_frames(video: Path, folder: Path, ffmpeg: str, fps: int) -> list[Path]:
+def extract_frames(
+    video: Path, folder: Path, ffmpeg: str, fps: int, width: int = OCR_WIDTH
+) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         [
             *(ffmpeg, "-v", "error", "-y", "-i", str(video)),
-            *("-vf", f"fps={fps},scale={OCR_WIDTH}:-2", "-q:v", "3"),
+            *("-vf", f"fps={fps},scale={width}:-2", "-q:v", "3"),
             str(folder / "frame-%06d.jpg"),
         ],
         capture_output=True,
@@ -375,7 +377,7 @@ def scan_video(
 ) -> list[Region]:
     duration = probe_duration(video)
     try:
-        frames = _extract_frames(video, folder, ffmpeg, fps)
+        frames = extract_frames(video, folder, ffmpeg, fps)
         if not frames:
             raise CleanupError("В видео нет кадров")
         found = []

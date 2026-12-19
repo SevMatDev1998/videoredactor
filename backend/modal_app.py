@@ -28,6 +28,11 @@ KOKORO_RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/
 LAMA_URL = (
     "https://github.com/enesmsahin/simple-lama-inpainting/releases/download/v0.1.0/big-lama.pt"
 )
+FACE_MODEL_URL = (
+    "https://github.com/opencv/opencv_zoo/raw/main/models/"
+    "face_detection_yunet/face_detection_yunet_2023mar.onnx"
+)
+FACE_MODEL = "/opt/yunet/face_detection_yunet_2023mar.onnx"
 CHATTERBOX_WARMUP = (
     "from chatterbox.tts_turbo import ChatterboxTurboTTS; "
     "ChatterboxTurboTTS.from_pretrained(device='cpu')"
@@ -43,6 +48,7 @@ ENVIRONMENT = {
     "VT_TTS_MODEL": str(MODELS / "kokoro/kokoro-v1.0.onnx"),
     "VT_TTS_VOICES": str(MODELS / "kokoro/voices-v1.0.bin"),
     "VT_LAMA_MODEL": str(MODELS / "lama/big-lama.pt"),
+    "VT_FACE_MODEL": FACE_MODEL,
     "VT_CHATTERBOX_PYTHON": "/opt/tts/bin/python",
     "VT_FRONTEND_DIST": "/root/static",
     "VT_TEXT_READERS": '["rapid"]',
@@ -68,6 +74,7 @@ image = (
     )
     .apt_install("unzip")
     .run_commands("curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -y")
+    .run_commands(f"mkdir -p /opt/yunet && curl -fsSL -o {FACE_MODEL} {FACE_MODEL_URL}")
     .env(ENVIRONMENT)
     .add_local_dir(HERE / "app", "/root/app")
     .add_local_dir(HERE / "scripts", "/root/scripts")

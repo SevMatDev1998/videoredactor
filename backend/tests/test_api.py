@@ -22,6 +22,7 @@ from tests.conftest import (
     RENDER_FFMPEG,
     FakeDiarizer,
     FakeDownloader,
+    FakeFaceDetector,
     FakePublisher,
     FakeSpeaker,
     FakeTextDetector,
@@ -49,6 +50,7 @@ def make_client(
     publisher: FakePublisher | None = None,
     analytics: GoogleAnalytics | None = None,
     separator: QuarterSeparator | None = None,
+    face_detector: FakeFaceDetector | None = None,
     **overrides: Any,
 ) -> TestClient:
     settings = Settings(_env_file=None, work_dir=tmp_path / "work", **overrides)  # type: ignore[call-arg]
@@ -65,6 +67,7 @@ def make_client(
         publisher=publisher,
         analytics=analytics,
         separator=separator or QuarterSeparator(),
+        face_detector=face_detector or FakeFaceDetector(),
     )
     return TestClient(app)
 

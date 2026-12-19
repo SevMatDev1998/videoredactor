@@ -4,1860 +4,1886 @@
  */
 
 export interface paths {
-  '/api/health': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Health */
-    get: operations['health_api_health_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Job */
-    post: operations['create_job_api_jobs_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/reels': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Reel */
-    post: operations['create_reel_api_reels_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/text-readers': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** List Text Readers */
-    get: operations['list_text_readers_api_text_readers_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/cleanups/scan': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Scan For Cleanup */
-    post: operations['scan_for_cleanup_api_cleanups_scan_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/cleanups': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Cleanup */
-    post: operations['create_cleanup_api_cleanups_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/login': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Log In */
-    post: operations['log_in_api_login_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/logout': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Log Out */
-    post: operations['log_out_api_logout_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/downloads': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Download */
-    post: operations['create_download_api_downloads_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/sources': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Source */
-    post: operations['create_source_api_sources_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/splits': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Split */
-    post: operations['create_split_api_splits_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/clips': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Clip */
-    post: operations['create_clip_api_clips_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/edits': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Edit */
-    post: operations['create_edit_api_edits_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/editor': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Current Edit */
-    get: operations['current_edit_api_editor_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/editor/new': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Start New Reel */
-    post: operations['start_new_reel_api_editor_new_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/brand': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Get Brand */
-    get: operations['get_brand_api_brand_get']
-    put?: never
-    /** Save Brand */
-    post: operations['save_brand_api_brand_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/brand/logo': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Download Logo */
-    get: operations['download_logo_api_brand_logo_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/music': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Download Music */
-    get: operations['download_music_api_jobs__job_id__music_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/voiceovers': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Voiceover */
-    post: operations['create_voiceover_api_voiceovers_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/voices/{voice}/sample': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Voice Sample */
-    get: operations['voice_sample_api_voices__voice__sample_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Get Job */
-    get: operations['get_job_api_jobs__job_id__get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/video': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Download Video */
-    get: operations['download_video_api_jobs__job_id__video_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/tracks/{track}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Download Track */
-    get: operations['download_track_api_jobs__job_id__tracks__track__get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/analytics': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Site Stats */
-    get: operations['site_stats_api_analytics_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/instagram': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Instagram Account */
-    get: operations['instagram_account_api_instagram_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/instagram/posts': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Instagram Posts */
-    get: operations['instagram_posts_api_instagram_posts_get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/publish': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Publish */
-    post: operations['publish_api_jobs__job_id__publish_post']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/{export_format}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Download */
-    get: operations['download_api_jobs__job_id___export_format__get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Job */
+        post: operations["create_job_api_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Reel */
+        post: operations["create_reel_api_reels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/text-readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Text Readers */
+        get: operations["list_text_readers_api_text_readers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanups/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan For Cleanup */
+        post: operations["scan_for_cleanup_api_cleanups_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Cleanup */
+        post: operations["create_cleanup_api_cleanups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log In */
+        post: operations["log_in_api_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Out */
+        post: operations["log_out_api_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Download */
+        post: operations["create_download_api_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Source */
+        post: operations["create_source_api_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Split */
+        post: operations["create_split_api_splits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Clip */
+        post: operations["create_clip_api_clips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Edit */
+        post: operations["create_edit_api_edits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Edit */
+        get: operations["current_edit_api_editor_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editor/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start New Reel */
+        post: operations["start_new_reel_api_editor_new_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brand */
+        get: operations["get_brand_api_brand_get"];
+        put?: never;
+        /** Save Brand */
+        post: operations["save_brand_api_brand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brand/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Logo */
+        get: operations["download_logo_api_brand_logo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Music */
+        get: operations["download_music_api_jobs__job_id__music_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voiceovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Voiceover */
+        post: operations["create_voiceover_api_voiceovers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voices/{voice}/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voice Sample */
+        get: operations["voice_sample_api_voices__voice__sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Video */
+        get: operations["download_video_api_jobs__job_id__video_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/tracks/{track}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Track */
+        get: operations["download_track_api_jobs__job_id__tracks__track__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Site Stats */
+        get: operations["site_stats_api_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/instagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instagram Account */
+        get: operations["instagram_account_api_instagram_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/instagram/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instagram Posts */
+        get: operations["instagram_posts_api_instagram_posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_jobs__job_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/{export_format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download */
+        get: operations["download_api_jobs__job_id___export_format__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
-export type webhooks = Record<string, never>
+export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** Area */
-    Area: {
-      /** X */
-      x: number
-      /** Y */
-      y: number
-      /** W */
-      w: number
-      /** H */
-      h: number
-      /** Start */
-      start: number
-      /** End */
-      end: number
-    }
-    /** Body_create_cleanup_api_cleanups_post */
-    Body_create_cleanup_api_cleanups_post: {
-      /** Source Job */
-      source_job: string
-      /** Regions */
-      regions: string
-      /**
-       * Mode
-       * @default quality
-       * @enum {string}
-       */
-      mode: 'fast' | 'quality' | 'best'
-    }
-    /** Body_create_clip_api_clips_post */
-    Body_create_clip_api_clips_post: {
-      /** Start */
-      start: number
-      /** End */
-      end: number
-      /** Video */
-      video?: string | null
-      /** Source Job */
-      source_job?: string | null
-      /**
-       * Language
-       * @default auto
-       * @enum {string}
-       */
-      language: 'auto' | 'ru' | 'hy' | 'en'
-      /** Translate To */
-      translate_to?: ('ru' | 'hy' | 'en') | null
-      /** Music */
-      music?: string | null
-      /**
-       * Music Volume
-       * @default 0.15
-       */
-      music_volume: number
-      /**
-       * Music Start
-       * @default 0
-       */
-      music_start: number
-      /** Music End */
-      music_end?: number | null
-    }
-    /** Body_create_download_api_downloads_post */
-    Body_create_download_api_downloads_post: {
-      /** Url */
-      url: string
-      /**
-       * Mode
-       * @default video
-       * @enum {string}
-       */
-      mode: 'video' | 'audio'
-    }
-    /** Body_create_edit_api_edits_post */
-    Body_create_edit_api_edits_post: {
-      /** Source Job */
-      source_job: string
-      /** Start */
-      start: number
-      /** End */
-      end: number
-      /** Translate To */
-      translate_to?: ('ru' | 'hy' | 'en') | null
-      /**
-       * Clean
-       * @default false
-       */
-      clean: boolean
-      /**
-       * Clean Mode
-       * @default quality
-       * @enum {string}
-       */
-      clean_mode: 'fast' | 'quality' | 'best'
-      /** Voice */
-      voice?: ('kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male') | null
-      /**
-       * Text
-       * @default
-       */
-      text: string
-      /** Reader */
-      reader?: ('vision' | 'rapid') | null
-      /** Music */
-      music?: string | null
-      /**
-       * Music Volume
-       * @default 0.15
-       */
-      music_volume: number
-      /**
-       * Music Start
-       * @default 0
-       */
-      music_start: number
-      /** Music End */
-      music_end?: number | null
-      /** Brand */
-      brand?: string | null
-      /**
-       * Remove Music
-       * @default false
-       */
-      remove_music: boolean
-    }
-    /** Body_create_job_api_jobs_post */
-    Body_create_job_api_jobs_post: {
-      /**
-       * File
-       * Format: binary
-       */
-      file: string
-      /**
-       * Language
-       * @default auto
-       * @enum {string}
-       */
-      language: 'auto' | 'ru' | 'hy' | 'en'
-      /**
-       * Diarize
-       * @default true
-       */
-      diarize: boolean
-      /** Translate To */
-      translate_to?: ('ru' | 'hy' | 'en') | null
-    }
-    /** Body_create_reel_api_reels_post */
-    Body_create_reel_api_reels_post: {
-      /**
-       * Video
-       * Format: binary
-       */
-      video: string
-      /**
-       * Image
-       * Format: binary
-       */
-      image: string
-      /**
-       * Language
-       * @default auto
-       * @enum {string}
-       */
-      language: 'auto' | 'ru' | 'hy' | 'en'
-      /** Translate To */
-      translate_to?: ('ru' | 'hy' | 'en') | null
-    }
-    /** Body_create_source_api_sources_post */
-    Body_create_source_api_sources_post: {
-      /**
-       * Video
-       * Format: binary
-       */
-      video: string
-    }
-    /** Body_create_split_api_splits_post */
-    Body_create_split_api_splits_post: {
-      /**
-       * File
-       * Format: binary
-       */
-      file: string
-    }
-    /** Body_create_voiceover_api_voiceovers_post */
-    Body_create_voiceover_api_voiceovers_post: {
-      /**
-       * Image
-       * Format: binary
-       */
-      image: string
-      /**
-       * Text
-       * @default
-       */
-      text: string
-      /**
-       * Voice
-       * @default kokoro-female
-       * @enum {string}
-       */
-      voice: 'kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male'
-      /** Sound */
-      sound?: string | null
-      /**
-       * Captions
-       * @default false
-       */
-      captions: boolean
-      /** Background Start */
-      background_start?: number | null
-      /** Background End */
-      background_end?: number | null
-      /** Music */
-      music?: string | null
-      /**
-       * Music Volume
-       * @default 0.15
-       */
-      music_volume: number
-      /**
-       * Music Start
-       * @default 0
-       */
-      music_start: number
-      /** Music End */
-      music_end?: number | null
-    }
-    /** Body_log_in_api_login_post */
-    Body_log_in_api_login_post: {
-      /**
-       * Login
-       * @default
-       */
-      login: string
-      /**
-       * Password
-       * @default
-       */
-      password: string
-    }
-    /** Body_publish_api_jobs__job_id__publish_post */
-    Body_publish_api_jobs__job_id__publish_post: {
-      /**
-       * Target
-       * @enum {string}
-       */
-      target: 'reels' | 'stories'
-      /**
-       * Caption
-       * @default
-       */
-      caption: string
-    }
-    /** Body_save_brand_api_brand_post */
-    Body_save_brand_api_brand_post: {
-      /**
-       * Name
-       * @default
-       */
-      name: string
-      /**
-       * Place
-       * @default bottom
-       * @enum {string}
-       */
-      place: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
-      /**
-       * Size
-       * @default 0.15
-       */
-      size: number
-      /**
-       * Opacity
-       * @default 0.9
-       */
-      opacity: number
-      /** Logo */
-      logo?: string | null
-    }
-    /** Body_scan_for_cleanup_api_cleanups_scan_post */
-    Body_scan_for_cleanup_api_cleanups_scan_post: {
-      /**
-       * Video
-       * Format: binary
-       */
-      video: string
-      /**
-       * Mode
-       * @default quality
-       * @enum {string}
-       */
-      mode: 'fast' | 'quality' | 'best'
-      /** Reader */
-      reader?: ('vision' | 'rapid') | null
-    }
-    /** Brand */
-    Brand: {
-      /**
-       * Name
-       * @default
-       */
-      name: string
-      /**
-       * Place
-       * @default bottom
-       * @enum {string}
-       */
-      place: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
-      /**
-       * Size
-       * @default 0.15
-       */
-      size: number
-      /**
-       * Opacity
-       * @default 0.9
-       */
-      opacity: number
-      /** Logo Name */
-      logo_name?: string | null
-    }
-    /** HTTPValidationError */
-    HTTPValidationError: {
-      /** Detail */
-      detail?: components['schemas']['ValidationError'][]
-    }
-    /** InstagramAccount */
-    InstagramAccount: {
-      /** Id */
-      id: string
-      /** Username */
-      username: string
-      /** Followers Count */
-      followers_count?: number | null
-    }
-    /** InstagramPost */
-    InstagramPost: {
-      /** Id */
-      id: string
-      /** Permalink */
-      permalink: string
-      /** Timestamp */
-      timestamp: string
-      /**
-       * Caption
-       * @default
-       */
-      caption: string
-      /** Image Url */
-      image_url?: string | null
-      /** Likes */
-      likes?: number | null
-      /** Comments */
-      comments?: number | null
-    }
-    /** Job */
-    Job: {
-      /** Id */
-      id: string
-      /**
-       * Kind
-       * @default transcript
-       * @enum {string}
-       */
-      kind:
-        | 'transcript'
-        | 'reel'
-        | 'clip'
-        | 'voiceover'
-        | 'download'
-        | 'scan'
-        | 'cleanup'
-        | 'edit'
-        | 'publish'
-        | 'split'
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: 'queued' | 'processing' | 'done' | 'failed'
-      /** Progress */
-      progress: number
-      /**
-       * Language
-       * @enum {string}
-       */
-      language: 'auto' | 'ru' | 'hy' | 'en'
-      /** Diarize */
-      diarize: boolean
-      /** Translate To */
-      translate_to: ('ru' | 'hy' | 'en') | null
-      /** Detected Language */
-      detected_language: string | null
-      /** Text */
-      text: string
-      /** Segments */
-      segments: components['schemas']['Segment'][]
-      /** Error */
-      error: string | null
-      /** Clip Start */
-      clip_start?: number | null
-      /** Clip End */
-      clip_end?: number | null
-      /** Voice */
-      voice?: ('kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male') | null
-      /** Music Volume */
-      music_volume?: number | null
-      /** Source Url */
-      source_url?: string | null
-      /** Download Mode */
-      download_mode?: ('video' | 'audio') | null
-      /** Title */
-      title?: string | null
-      /**
-       * Regions
-       * @default []
-       */
-      regions: components['schemas']['Region'][]
-      /**
-       * Clean
-       * @default false
-       */
-      clean: boolean
-      /**
-       * Clean Mode
-       * @default quality
-       * @enum {string}
-       */
-      clean_mode: 'fast' | 'quality' | 'best'
-      /**
-       * Text Reader
-       * @default vision
-       * @enum {string}
-       */
-      text_reader: 'vision' | 'rapid'
-      /** Publish Target */
-      publish_target?: ('reels' | 'stories') | null
-      /** Post Url */
-      post_url?: string | null
-      /** Source Job */
-      source_job?: string | null
-      /**
-       * Script
-       * @default
-       */
-      script: string
-      /** Music Name */
-      music_name?: string | null
-      /** Music Start */
-      music_start?: number | null
-      /** Music End */
-      music_end?: number | null
-      /**
-       * Branded
-       * @default false
-       */
-      branded: boolean
-      /**
-       * Remove Music
-       * @default false
-       */
-      remove_music: boolean
-      /**
-       * Captions
-       * @default false
-       */
-      captions: boolean
-    }
-    /** Region */
-    Region: {
-      /** X */
-      x: number
-      /** Y */
-      y: number
-      /** W */
-      w: number
-      /** H */
-      h: number
-      /** Start */
-      start: number
-      /** End */
-      end: number
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'text' | 'logo'
-      /**
-       * Text
-       * @default
-       */
-      text: string
-      /**
-       * Parts
-       * @default []
-       */
-      parts: components['schemas']['Area'][]
-    }
-    /** Segment */
-    Segment: {
-      /** Start */
-      start: number
-      /** End */
-      end: number
-      /** Text */
-      text: string
-      /** Speaker */
-      speaker?: number | null
-      /** Translation */
-      translation?: string | null
-    }
-    /** SiteCount */
-    SiteCount: {
-      /** Name */
-      name: string
-      /** Total */
-      total: number
-    }
-    /** SiteStats */
-    SiteStats: {
-      /** Site */
-      site: string
-      /** Time Zone */
-      time_zone: string
-      /** Online */
-      online: number
-      today: components['schemas']['SiteTotals']
-      week: components['schemas']['SiteTotals']
-      previous_week: components['schemas']['SiteTotals']
-      /** Days */
-      days: components['schemas']['SiteCount'][]
-      /** Pages */
-      pages: components['schemas']['SiteCount'][]
-      /** Sources */
-      sources: components['schemas']['SiteCount'][]
-      /** Countries */
-      countries: components['schemas']['SiteCount'][]
-    }
-    /** SiteTotals */
-    SiteTotals: {
-      /** Users */
-      users: number
-      /** Sessions */
-      sessions: number
-      /** Views */
-      views: number
-    }
-    /** ValidationError */
-    ValidationError: {
-      /** Location */
-      loc: (string | number)[]
-      /** Message */
-      msg: string
-      /** Error Type */
-      type: string
-      /** Input */
-      input?: unknown
-      /** Context */
-      ctx?: Record<string, never>
-    }
-  }
-  responses: never
-  parameters: never
-  requestBodies: never
-  headers: never
-  pathItems: never
+    schemas: {
+        /** Area */
+        Area: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
+        /** Body_create_cleanup_api_cleanups_post */
+        Body_create_cleanup_api_cleanups_post: {
+            /** Source Job */
+            source_job: string;
+            /** Regions */
+            regions: string;
+            /**
+             * Mode
+             * @default quality
+             * @enum {string}
+             */
+            mode: "fast" | "quality" | "best";
+        };
+        /** Body_create_clip_api_clips_post */
+        Body_create_clip_api_clips_post: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Video */
+            video?: string | null;
+            /** Source Job */
+            source_job?: string | null;
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "ru" | "hy" | "en";
+            /** Translate To */
+            translate_to?: ("ru" | "hy" | "en") | null;
+            /** Music */
+            music?: string | null;
+            /**
+             * Music Volume
+             * @default 0.15
+             */
+            music_volume: number;
+            /**
+             * Music Start
+             * @default 0
+             */
+            music_start: number;
+            /** Music End */
+            music_end?: number | null;
+        };
+        /** Body_create_download_api_downloads_post */
+        Body_create_download_api_downloads_post: {
+            /** Url */
+            url: string;
+            /**
+             * Mode
+             * @default video
+             * @enum {string}
+             */
+            mode: "video" | "audio";
+        };
+        /** Body_create_edit_api_edits_post */
+        Body_create_edit_api_edits_post: {
+            /** Source Job */
+            source_job: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Translate To */
+            translate_to?: ("ru" | "hy" | "en") | null;
+            /**
+             * Clean
+             * @default false
+             */
+            clean: boolean;
+            /**
+             * Clean Mode
+             * @default quality
+             * @enum {string}
+             */
+            clean_mode: "fast" | "quality" | "best";
+            /** Voice */
+            voice?: ("kokoro-female" | "kokoro-male" | "chatterbox-female" | "chatterbox-male") | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Reader */
+            reader?: ("vision" | "rapid") | null;
+            /** Music */
+            music?: string | null;
+            /**
+             * Music Volume
+             * @default 0.15
+             */
+            music_volume: number;
+            /**
+             * Music Start
+             * @default 0
+             */
+            music_start: number;
+            /** Music End */
+            music_end?: number | null;
+            /** Brand */
+            brand?: string | null;
+            /**
+             * Remove Music
+             * @default false
+             */
+            remove_music: boolean;
+            /**
+             * Frame
+             * @default fit
+             * @enum {string}
+             */
+            frame: "fit" | "fill" | "face" | "manual";
+            /**
+             * Zoom
+             * @default 1
+             */
+            zoom: number;
+            /** Crop */
+            crop?: string | null;
+        };
+        /** Body_create_job_api_jobs_post */
+        Body_create_job_api_jobs_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "ru" | "hy" | "en";
+            /**
+             * Diarize
+             * @default true
+             */
+            diarize: boolean;
+            /** Translate To */
+            translate_to?: ("ru" | "hy" | "en") | null;
+        };
+        /** Body_create_reel_api_reels_post */
+        Body_create_reel_api_reels_post: {
+            /**
+             * Video
+             * Format: binary
+             */
+            video: string;
+            /**
+             * Image
+             * Format: binary
+             */
+            image: string;
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "ru" | "hy" | "en";
+            /** Translate To */
+            translate_to?: ("ru" | "hy" | "en") | null;
+        };
+        /** Body_create_source_api_sources_post */
+        Body_create_source_api_sources_post: {
+            /**
+             * Video
+             * Format: binary
+             */
+            video: string;
+        };
+        /** Body_create_split_api_splits_post */
+        Body_create_split_api_splits_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_create_voiceover_api_voiceovers_post */
+        Body_create_voiceover_api_voiceovers_post: {
+            /**
+             * Image
+             * Format: binary
+             */
+            image: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Voice
+             * @default kokoro-female
+             * @enum {string}
+             */
+            voice: "kokoro-female" | "kokoro-male" | "chatterbox-female" | "chatterbox-male";
+            /** Sound */
+            sound?: string | null;
+            /**
+             * Captions
+             * @default false
+             */
+            captions: boolean;
+            /** Background Start */
+            background_start?: number | null;
+            /** Background End */
+            background_end?: number | null;
+            /** Music */
+            music?: string | null;
+            /**
+             * Music Volume
+             * @default 0.15
+             */
+            music_volume: number;
+            /**
+             * Music Start
+             * @default 0
+             */
+            music_start: number;
+            /** Music End */
+            music_end?: number | null;
+        };
+        /** Body_log_in_api_login_post */
+        Body_log_in_api_login_post: {
+            /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+        };
+        /** Body_publish_api_jobs__job_id__publish_post */
+        Body_publish_api_jobs__job_id__publish_post: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "reels" | "stories";
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+        };
+        /** Body_save_brand_api_brand_post */
+        Body_save_brand_api_brand_post: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Place
+             * @default bottom
+             * @enum {string}
+             */
+            place: "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right";
+            /**
+             * Size
+             * @default 0.15
+             */
+            size: number;
+            /**
+             * Opacity
+             * @default 0.9
+             */
+            opacity: number;
+            /** Logo */
+            logo?: string | null;
+        };
+        /** Body_scan_for_cleanup_api_cleanups_scan_post */
+        Body_scan_for_cleanup_api_cleanups_scan_post: {
+            /**
+             * Video
+             * Format: binary
+             */
+            video: string;
+            /**
+             * Mode
+             * @default quality
+             * @enum {string}
+             */
+            mode: "fast" | "quality" | "best";
+            /** Reader */
+            reader?: ("vision" | "rapid") | null;
+        };
+        /** Brand */
+        Brand: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Place
+             * @default bottom
+             * @enum {string}
+             */
+            place: "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right";
+            /**
+             * Size
+             * @default 0.15
+             */
+            size: number;
+            /**
+             * Opacity
+             * @default 0.9
+             */
+            opacity: number;
+            /** Logo Name */
+            logo_name?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InstagramAccount */
+        InstagramAccount: {
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+            /** Followers Count */
+            followers_count?: number | null;
+        };
+        /** InstagramPost */
+        InstagramPost: {
+            /** Id */
+            id: string;
+            /** Permalink */
+            permalink: string;
+            /** Timestamp */
+            timestamp: string;
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Likes */
+            likes?: number | null;
+            /** Comments */
+            comments?: number | null;
+        };
+        /** Job */
+        Job: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default transcript
+             * @enum {string}
+             */
+            kind: "transcript" | "reel" | "clip" | "voiceover" | "download" | "scan" | "cleanup" | "edit" | "publish" | "split";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "processing" | "done" | "failed";
+            /** Progress */
+            progress: number;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "auto" | "ru" | "hy" | "en";
+            /** Diarize */
+            diarize: boolean;
+            /** Translate To */
+            translate_to: ("ru" | "hy" | "en") | null;
+            /** Detected Language */
+            detected_language: string | null;
+            /** Text */
+            text: string;
+            /** Segments */
+            segments: components["schemas"]["Segment"][];
+            /** Error */
+            error: string | null;
+            /** Clip Start */
+            clip_start?: number | null;
+            /** Clip End */
+            clip_end?: number | null;
+            /** Voice */
+            voice?: ("kokoro-female" | "kokoro-male" | "chatterbox-female" | "chatterbox-male") | null;
+            /** Music Volume */
+            music_volume?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Download Mode */
+            download_mode?: ("video" | "audio") | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Regions
+             * @default []
+             */
+            regions: components["schemas"]["Region"][];
+            /**
+             * Clean
+             * @default false
+             */
+            clean: boolean;
+            /**
+             * Clean Mode
+             * @default quality
+             * @enum {string}
+             */
+            clean_mode: "fast" | "quality" | "best";
+            /**
+             * Text Reader
+             * @default vision
+             * @enum {string}
+             */
+            text_reader: "vision" | "rapid";
+            /** Publish Target */
+            publish_target?: ("reels" | "stories") | null;
+            /** Post Url */
+            post_url?: string | null;
+            /** Source Job */
+            source_job?: string | null;
+            /**
+             * Script
+             * @default
+             */
+            script: string;
+            /** Music Name */
+            music_name?: string | null;
+            /** Music Start */
+            music_start?: number | null;
+            /** Music End */
+            music_end?: number | null;
+            /**
+             * Branded
+             * @default false
+             */
+            branded: boolean;
+            /**
+             * Remove Music
+             * @default false
+             */
+            remove_music: boolean;
+            /**
+             * Captions
+             * @default false
+             */
+            captions: boolean;
+            /**
+             * Frame
+             * @default fit
+             * @enum {string}
+             */
+            frame: "fit" | "fill" | "face" | "manual";
+            /**
+             * Zoom
+             * @default 1
+             */
+            zoom: number;
+            crop?: components["schemas"]["Rect"] | null;
+        };
+        /** Rect */
+        Rect: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+        };
+        /** Region */
+        Region: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "logo";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["Area"][];
+        };
+        /** Segment */
+        Segment: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Text */
+            text: string;
+            /** Speaker */
+            speaker?: number | null;
+            /** Translation */
+            translation?: string | null;
+        };
+        /** SiteCount */
+        SiteCount: {
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+        };
+        /** SiteStats */
+        SiteStats: {
+            /** Site */
+            site: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Online */
+            online: number;
+            today: components["schemas"]["SiteTotals"];
+            week: components["schemas"]["SiteTotals"];
+            previous_week: components["schemas"]["SiteTotals"];
+            /** Days */
+            days: components["schemas"]["SiteCount"][];
+            /** Pages */
+            pages: components["schemas"]["SiteCount"][];
+            /** Sources */
+            sources: components["schemas"]["SiteCount"][];
+            /** Countries */
+            countries: components["schemas"]["SiteCount"][];
+        };
+        /** SiteTotals */
+        SiteTotals: {
+            /** Users */
+            users: number;
+            /** Sessions */
+            sessions: number;
+            /** Views */
+            views: number;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
-export type $defs = Record<string, never>
+export type $defs = Record<string, never>;
 export interface operations {
-  health_api_health_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            [key: string]: string
-          }
-        }
-      }
-    }
-  }
-  create_job_api_jobs_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_job_api_jobs_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_reel_api_reels_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_reel_api_reels_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  list_text_readers_api_text_readers_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': ('vision' | 'rapid')[]
-        }
-      }
-    }
-  }
-  scan_for_cleanup_api_cleanups_scan_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_scan_for_cleanup_api_cleanups_scan_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_cleanup_api_cleanups_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/x-www-form-urlencoded': components['schemas']['Body_create_cleanup_api_cleanups_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  log_in_api_login_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'application/x-www-form-urlencoded': components['schemas']['Body_log_in_api_login_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  log_out_api_logout_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  create_download_api_downloads_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/x-www-form-urlencoded': components['schemas']['Body_create_download_api_downloads_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_source_api_sources_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_source_api_sources_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_split_api_splits_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_split_api_splits_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_clip_api_clips_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_clip_api_clips_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_edit_api_edits_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_edit_api_edits_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  current_edit_api_editor_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job'] | null
-        }
-      }
-    }
-  }
-  start_new_reel_api_editor_new_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  get_brand_api_brand_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Brand'] | null
-        }
-      }
-    }
-  }
-  save_brand_api_brand_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_save_brand_api_brand_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Brand']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  download_logo_api_brand_logo_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  download_music_api_jobs__job_id__music_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  create_voiceover_api_voiceovers_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_create_voiceover_api_voiceovers_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  voice_sample_api_voices__voice__sample_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        voice: 'kokoro-female' | 'kokoro-male' | 'chatterbox-female' | 'chatterbox-male'
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  get_job_api_jobs__job_id__get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  download_video_api_jobs__job_id__video_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  download_track_api_jobs__job_id__tracks__track__get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: string
-        track: 'voice' | 'music'
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  site_stats_api_analytics_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['SiteStats'] | null
-        }
-      }
-    }
-  }
-  instagram_account_api_instagram_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['InstagramAccount'] | null
-        }
-      }
-    }
-  }
-  instagram_posts_api_instagram_posts_get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['InstagramPost'][]
-        }
-      }
-    }
-  }
-  publish_api_jobs__job_id__publish_post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/x-www-form-urlencoded': components['schemas']['Body_publish_api_jobs__job_id__publish_post']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Job']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  download_api_jobs__job_id___export_format__get: {
-    parameters: {
-      query?: {
-        original?: boolean
-      }
-      header?: never
-      path: {
-        job_id: string
-        export_format: 'srt' | 'txt'
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/plain': string
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
+    health_api_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    create_job_api_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_job_api_jobs_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reel_api_reels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_reel_api_reels_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_text_readers_api_text_readers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": ("vision" | "rapid")[];
+                };
+            };
+        };
+    };
+    scan_for_cleanup_api_cleanups_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_scan_for_cleanup_api_cleanups_scan_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_cleanup_api_cleanups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_create_cleanup_api_cleanups_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_in_api_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_log_in_api_login_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_out_api_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_download_api_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_create_download_api_downloads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_source_api_sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_source_api_sources_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_split_api_splits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_split_api_splits_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_clip_api_clips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_clip_api_clips_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_edit_api_edits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_edit_api_edits_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_edit_api_editor_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"] | null;
+                };
+            };
+        };
+    };
+    start_new_reel_api_editor_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_brand_api_brand_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"] | null;
+                };
+            };
+        };
+    };
+    save_brand_api_brand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_save_brand_api_brand_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_logo_api_brand_logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_music_api_jobs__job_id__music_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_voiceover_api_voiceovers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_voiceover_api_voiceovers_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_sample_api_voices__voice__sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice: "kokoro-female" | "kokoro-male" | "chatterbox-female" | "chatterbox-male";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_video_api_jobs__job_id__video_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_track_api_jobs__job_id__tracks__track__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                track: "voice" | "music";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    site_stats_api_analytics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteStats"] | null;
+                };
+            };
+        };
+    };
+    instagram_account_api_instagram_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramAccount"] | null;
+                };
+            };
+        };
+    };
+    instagram_posts_api_instagram_posts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramPost"][];
+                };
+            };
+        };
+    };
+    publish_api_jobs__job_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_publish_api_jobs__job_id__publish_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_jobs__job_id___export_format__get: {
+        parameters: {
+            query?: {
+                original?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+                export_format: "srt" | "txt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
 }

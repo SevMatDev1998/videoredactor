@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { formatClock, readRange, type RangeText } from '../format'
 import { useTranslation } from 'react-i18next'
 
@@ -7,10 +7,20 @@ interface Props {
   value: RangeText
   disabled: boolean
   audio?: boolean
+  children?: ReactNode
   onChange: (value: RangeText) => void
+  onVideo?: (video: HTMLVideoElement) => void
 }
 
-export function RangePicker({ src, value, disabled, audio = false, onChange }: Props) {
+export function RangePicker({
+  src,
+  value,
+  disabled,
+  audio = false,
+  children,
+  onChange,
+  onVideo,
+}: Props) {
   const { t } = useTranslation()
   const player = useRef<HTMLMediaElement>(null)
   const { range, problem } = readRange(value)
@@ -40,15 +50,19 @@ export function RangePicker({ src, value, disabled, audio = false, onChange }: P
         />
       )}
       {src && !audio && (
-        <video
-          ref={(element) => {
-            player.current = element
-          }}
-          className="clip__player"
-          controls
-          src={src}
-          aria-label={t('common.sourceVideo')}
-        />
+        <div className="clip__stage">
+          <video
+            ref={(element) => {
+              player.current = element
+            }}
+            className="clip__player"
+            controls
+            src={src}
+            aria-label={t('common.sourceVideo')}
+            onLoadedMetadata={(event) => onVideo?.(event.currentTarget)}
+          />
+          {children}
+        </div>
       )}
 
       <div className="clip__range">

@@ -23,15 +23,18 @@ from app.diarization import Diarizer, assign_speakers
 from app.dubbing import Line, dub, narrate
 from app.editor import Drafts, Speech
 from app.erase import erase_video
+from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
 from app.inpaint import Inpainter
 from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
     CleanMode,
     DownloadMode,
+    Frame,
     Job,
     JobKind,
     Language,
     PublishTarget,
+    Rect,
     Region,
     Segment,
     TargetLanguage,
@@ -154,6 +157,9 @@ class JobStore:
         branded: bool = False,
         remove_music: bool = False,
         captions: bool = False,
+        frame: Frame = "fit",
+        zoom: float = 1.0,
+        crop: Rect | None = None,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -186,6 +192,9 @@ class JobStore:
             branded=branded,
             remove_music=remove_music,
             captions=captions,
+            frame=frame,
+            zoom=zoom,
+            crop=crop,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -223,7 +232,9 @@ class JobRunner:
         text_detectors: Mapping[TextReader, TextDetector] | None = None,
         inpainter: Inpainter | None = None,
         separator: VoiceSeparator | None = None,
+        face_detector: FaceDetector | None = None,
     ) -> None:
+        self._face_detector = face_detector
         self._separator = separator
         self._inpainter = inpainter
         self._text_detectors = dict(text_detectors or {})
@@ -539,6 +550,7 @@ class JobRunner:
         piece = self._work_dir / f"{job.id}.piece.mp4"
         voice_track = self._work_dir / f"{job.id}.voice.wav"
         subtitles = self._work_dir / f"{job.id}.ass"
+        moves = self._work_dir / f"{job.id}.moves.txt"
         try:
             voice: Path | None = None
             script: Transcript | None = None
@@ -547,6 +559,7 @@ class JobRunner:
             cleaning = (SCRIPT_SHARE, 0.8) if script else (0.05, 0.35)
             video = self._edit_piece(job, media, piece, drafts, cleaning)
             self._store.update(job.id, progress=cleaning[1])
+            framed = self._picture(job, video, drafts, moves)
             speech = self._speech_only(job, video, drafts) if job.remove_music else None
             if script:
                 transcript, error = script, None
@@ -579,9 +592,10 @@ class JobRunner:
                 music,
                 voice or speech,
                 brand_path(self._work_dir, job) if job.branded else None,
+                framed,
             )
         finally:
-            for leftover in (piece, voice_track, subtitles):
+            for leftover in (piece, voice_track, subtitles, moves):
                 leftover.unlink(missing_ok=True)
             drafts.close()
         self._finish_captioned(job, transcript, segments, error)
@@ -601,6 +615,30 @@ class JobRunner:
             return self._clean(job, piece, cleaned, *share).replace(ready)
         finally:
             cleaned.unlink(missing_ok=True)
+
+    def _picture(self, job: Job, video: Path, drafts: Drafts, moves: Path) -> str:
+        if job.frame == "fit":
+            return fit_picture(job.zoom)
+        faces = job.frame == "face"
+        if faces and self._face_detector is None:
+            raise CleanupError(NO_FACE_MODEL_MESSAGE)
+        shot = self._shot(job, video, drafts, faces)
+        return picture(shot, job.frame, job.zoom, job.crop, moves)
+
+    def _shot(self, job: Job, video: Path, drafts: Drafts, faces: bool) -> Shot:
+        with_faces = drafts.path(".json", "shot", job.clip_start, job.clip_end, True)
+        known = (
+            [with_faces]
+            if faces
+            else [with_faces, drafts.path(".json", "shot", job.clip_start, job.clip_end, False)]
+        )
+        for ready in known:
+            if ready.is_file():
+                return Shot.model_validate_json(ready.read_text(encoding="utf-8"))
+        detector = self._face_detector if faces else None
+        shot = look(video, self._work_dir / f"{job.id}-faces", self._render_ffmpeg, detector)
+        known[-1].write_text(shot.model_dump_json(), encoding="utf-8")
+        return shot
 
     def _speech_only(self, job: Job, video: Path, drafts: Drafts) -> Path:
         if self._separator is None:

@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from app.youtube import UNREADABLE_VIDEO_MESSAGE
 from tests.conftest import (
     RENDER_FFMPEG,
     FakeDownloader,
+    FakeFaceDetector,
     FakePublisher,
     FakeSpeaker,
     FakeTextDetector,
@@ -24,6 +26,7 @@ from tests.conftest import (
     requires_libass,
 )
 from tests.test_api import finish_download, make_client, post_edit, wait_for_status
+from tests.test_framing import frame_size
 from tests.test_separation import read_sound
 
 HELLO = [Segment(start=0.2, end=1, text="Hello")]
@@ -37,6 +40,7 @@ class Studio:
         self.detector = FakeTextDetector()
         self.inpainter = GrayInpainter()
         self.separator = QuarterSeparator()
+        self.faces = FakeFaceDetector()
         self._tmp_path = tmp_path
         self._video = video
 
@@ -49,6 +53,7 @@ class Studio:
             text_detector=self.detector,
             inpainter=self.inpainter,
             separator=self.separator,
+            face_detector=self.faces,
             ffmpeg_render=RENDER_FFMPEG,
             **options,
         )
@@ -184,6 +189,74 @@ def test_another_voice_leaves_no_music_to_remove(studio: Studio) -> None:
         own = finish_edit(client, source, remove_music="true", text="Stay positive.")
     assert (dubbed["remove_music"], own["remove_music"]) == (False, False)
     assert studio.separator.blocks == []
+
+
+@requires_libass
+def test_changing_only_the_frame_repeats_nothing_else(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, clean="true")
+        before = (studio.detector.frames, studio.inpainter.calls)
+        assert studio.faces.frames == 0
+
+        finish_edit(client, source, clean="true", frame="fill")
+        finish_edit(client, source, clean="true", frame="face", zoom="1.5")
+        found = studio.faces.frames
+        finish_edit(client, source, clean="true", frame="face", zoom="1.2")
+        finish_edit(client, source, clean="true", frame="fill", zoom="2")
+    assert found > 0
+    assert studio.faces.frames == found
+    assert len(studio.transcriber.calls) == 1
+    assert (studio.detector.frames, studio.inpainter.calls) == before
+
+
+@requires_libass
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"frame": "fill"},
+        {"frame": "face", "zoom": "1.3"},
+        {"frame": "manual", "crop": '{"x": 0.2, "y": 0, "w": 0.5, "h": 1}'},
+    ],
+)
+def test_every_frame_makes_a_vertical_reel(
+    studio: Studio, tmp_path: Path, frame: dict[str, str]
+) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        job = finish_edit(client, source, **frame)
+        reel = tmp_path / "reel.mp4"
+        reel.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
+        restored = client.get("/api/editor").json()
+    assert frame_size(reel) == (1080, 1920)
+    assert restored["frame"] == frame["frame"]
+    assert restored["zoom"] == float(frame.get("zoom", 1))
+
+
+@requires_libass
+def test_a_manual_frame_keeps_its_area(studio: Studio) -> None:
+    area = {"x": 0.2, "y": 0.1, "w": 0.5, "h": 0.8}
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        job = finish_edit(client, source, frame="manual", crop=json.dumps(area))
+    assert job["crop"] == area
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"frame": "manual"},
+        {"frame": "manual", "crop": "not json"},
+        {"frame": "manual", "crop": '{"x": 0.8, "y": 0, "w": 0.5, "h": 1}'},
+        {"frame": "fill", "zoom": "3"},
+        {"frame": "fill", "zoom": "0.5"},
+    ],
+)
+def test_refuses_a_frame_it_cannot_make(studio: Studio, extra: dict[str, str]) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_edit(client, source, **extra)
+    assert response.status_code == 422
 
 
 @requires_libass

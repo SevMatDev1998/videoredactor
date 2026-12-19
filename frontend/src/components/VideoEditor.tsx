@@ -5,6 +5,8 @@ import {
   createEdit,
   uploadSource,
   type CleanMode,
+  type Frame,
+  type Rect,
   videoUrl,
   voiceSampleUrl,
   type TargetLanguage,
@@ -12,6 +14,7 @@ import {
   type Voice,
 } from '../api/client'
 import { EMPTY_RANGE, exactClock, readRange, toRangeText, type RangeText } from '../format'
+import { startBox, type Size } from '../framing'
 import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
@@ -21,6 +24,8 @@ import { EDITOR } from '../pages'
 import { VOICES } from '../voices'
 import { BrandPicker } from './BrandPicker'
 import { CleanModeSelect } from './CleanModeSelect'
+import { CropBox } from './CropBox'
+import { FramePicker } from './FramePicker'
 import { TextReaderSelect } from './TextReaderSelect'
 import { pickReader } from '../textReaders'
 import { JobProgress } from './JobProgress'
@@ -87,6 +92,11 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const [voice, setVoice] = useState<Voice>(saved?.voice ?? 'kokoro-female')
   const [brandShown, setBrandShown] = useState(saved?.branded ?? true)
   const [removeMusic, setRemoveMusic] = useState(saved?.remove_music ?? false)
+  const [frame, setFrame] = useState<Frame>(saved?.frame ?? 'fit')
+  const [zoom, setZoom] = useState(saved?.zoom ?? 1)
+  const [crop, setCrop] = useState<Rect | null>(saved?.crop ?? null)
+  const [player, setPlayer] = useState<HTMLVideoElement | null>(null)
+  const [size, setSize] = useState<Size | null>(null)
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -101,6 +111,15 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const { range } = readRange(rangeText)
   const start = range?.start
   const end = range?.end
+  const manual = frame === 'manual'
+  const box = manual ? (crop ?? (size ? startBox(size) : null)) : null
+
+  const watchVideo = (video: HTMLVideoElement) => {
+    setPlayer(video)
+    if (video.videoWidth && video.videoHeight) {
+      setSize({ width: video.videoWidth, height: video.videoHeight })
+    }
+  }
 
   const loadFile = (file: File | undefined) => {
     if (!file) return
@@ -130,6 +149,9 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       voice: ownText || dubbing ? voice : null,
       text: ownText ? script : '',
       remove_music: withoutMusic,
+      frame,
+      zoom: manual ? 1 : zoom,
+      crop: box,
     }
     void launch.launch(async () => {
       await brand.save()
@@ -141,6 +163,12 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   }
 
   const cleaning = t(clean ? `cleanup.${cleanMode}` : 'editor.noCleaning')
+  const frameValue = [
+    t(`frame.${frame}`),
+    !manual && zoom !== 1 ? `${Math.round(zoom * 100)}%` : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
   const textValue = ownText
     ? t('editor.ownText')
     : translateTo
@@ -222,7 +250,12 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           value={rangeText}
           disabled={busy}
           onChange={setRangeText}
-        />
+          onVideo={watchVideo}
+        >
+          {box && player && size && (
+            <CropBox video={player} size={size} box={box} disabled={busy} onChange={setCrop} />
+          )}
+        </RangePicker>
       </div>
 
       <div className="editor__settings">
@@ -264,6 +297,18 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
                 onChange={chooseSubtitles}
               />
             )}
+          </Step>
+
+          <Step icon="camera" title={t('frame.step')} value={frameValue}>
+            <FramePicker
+              frame={frame}
+              zoom={zoom}
+              crop={box}
+              size={size}
+              disabled={busy}
+              onFrameChange={setFrame}
+              onZoomChange={setZoom}
+            />
           </Step>
 
           <Step
@@ -382,6 +427,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
               start === undefined ||
               end === undefined ||
               (ownText && !script) ||
+              (manual && !box) ||
               !music.ready ||
               brand.loading ||
               busy

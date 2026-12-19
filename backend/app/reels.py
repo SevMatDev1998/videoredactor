@@ -347,9 +347,10 @@ def render_clip(
     music: Music | None = None,
     voice: Path | None = None,
     brand: Path | None = None,
+    picture: str = BACKGROUND_FILTER,
 ) -> None:
     sound = 1 if voice else 0
-    captioned = f"{BACKGROUND_FILTER},ass={subtitles.name}"
+    captioned = f"{picture},ass={subtitles.name}"
     graph = [f"{captioned}[v]"]
     if brand:
         layer = sound + (2 if music else 1)

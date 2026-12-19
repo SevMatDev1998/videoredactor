@@ -32,11 +32,13 @@ from app.schemas import (
     BrandSize,
     CleanMode,
     DownloadMode,
+    Frame,
     InstagramAccount,
     InstagramPost,
     Job,
     Language,
     PublishTarget,
+    Rect,
     Region,
     SiteStats,
     TargetLanguage,
@@ -68,6 +70,8 @@ REEL_IN_WORK_MESSAGE = "Ролик еще делается, подожди не�
 REEL_PUBLISHING_MESSAGE = "Ролик публикуется, подожди немного"
 REEL_ERASED_MESSAGE = "Этот ролик удален, потому что начат новый"
 MusicVolume = Annotated[float, Form(ge=0, le=1)]
+Zoom = Annotated[float, Form(ge=1, le=2)]
+CROP_MESSAGE = "Выбери область кадра внутри видео"
 
 UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 MAX_TITLE_LENGTH = 120
@@ -371,8 +375,12 @@ def build_router(
         music_end: Annotated[float | None, Form()] = None,
         brand: Annotated[UploadFile | None, File()] = None,
         remove_music: Annotated[bool, Form()] = False,
+        frame: Annotated[Frame, Form()] = "fit",
+        zoom: Zoom = 1.0,
+        crop: Annotated[str | None, Form()] = None,
     ) -> Job:
         text_reader = enabled_reader(reader)
+        area = crop_area(crop) if frame == "manual" else None
         if problem := clip_range_error(start, end):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
         script = text.strip()
@@ -408,6 +416,9 @@ def build_router(
             text=script,
             voice=voice,
             music_volume=music_volume if track else None,
+            frame=frame,
+            zoom=zoom,
+            crop=area,
         )
         if music and track:
             await music.seek(0)
@@ -418,6 +429,16 @@ def build_router(
         project.add(source_job, job.id)
         worker.submit(job.id, media, music=track)
         return job
+
+    def crop_area(crop: str | None) -> Rect:
+        try:
+            area = Rect.model_validate_json(crop or "")
+        except ValidationError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CROP_MESSAGE) from exc
+        inside = area.x >= 0 and area.y >= 0 and area.x + area.w <= 1 and area.y + area.h <= 1
+        if not inside or area.w <= 0 or area.h <= 0:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CROP_MESSAGE)
+        return area
 
     def music_path(job: Job) -> Path:
         suffix = Path(job.music_name or "").suffix.lower()

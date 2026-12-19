@@ -301,6 +301,23 @@ export const en: Messages = {
     englishOnly:
       'Voices are English only for now: to replace the voice, choose English subtitles or "Same as video" for an English video.',
   },
+  frame: {
+    step: 'Frame',
+    label: 'How to put the video in the frame',
+    fit: 'Fit with blurred background',
+    fill: 'Fill screen',
+    face: 'Follow face',
+    manual: 'Select area manually',
+    zoom: 'Zoom: {{percent}}%',
+    zoomInput: 'Zoom',
+    blurry:
+      'After cropping the video is only {{width}} px wide, less than 1080. The reel will be less sharp.',
+    faceHint:
+      'The camera smoothly follows the biggest face. To show another person, select the area manually.',
+    manualHint: 'Drag the box over the video and pull its corner to resize it.',
+    box: 'Frame area',
+    resize: 'Resize the area',
+  },
   split: {
     choose: 'Choose a video or audio',
     hint: 'mp4, mov, mkv, webm, avi, mp3, wav or m4a',
@@ -441,6 +458,7 @@ export const en: Messages = {
       steps: [
         'Paste a YouTube or Instagram link and click "Load video". Or click "Choose file" to take a video from your computer or phone.',
         'Choose the start and end in the player or click "Whole video".',
+        'In "Frame" choose how to put the video on screen. "Fit with blurred background" shows the whole frame. "Fill screen" crops the middle to full screen, and if the video sits inside a frame with blurred sides, it takes the video itself. "Follow face" smoothly moves the camera with the biggest face. "Select area manually" shows a box over the player: drag it and pull its corner to resize, this way you can pick the right person. Zoom makes the picture bigger. If a warning says the width is below 1080 px, the reel will be less sharp.',
         'If needed, tick "Remove text and logos": all found text is erased automatically. The higher the cleaning quality, the cleaner the result and the longer the wait. "Low quality" takes seconds but may leave a smudge.',
         'In "Text source" choose "Speech from the video" or "My own text". The voice reads your English text instead of the original sound, and it also appears as subtitles.',
         'For speech from the video, choose the subtitle language.',
