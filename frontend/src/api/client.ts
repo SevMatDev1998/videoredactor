@@ -212,6 +212,7 @@ export function createScan(
 export type CleanMode = Job['clean_mode']
 export type Frame = Job['frame']
 export type Rect = components['schemas']['Rect']
+export type Heading = components['schemas']['Heading']
 
 export function createCleanup(source: Job, regions: Region[], mode: CleanMode): Promise<Job> {
   const body = new FormData()
@@ -222,7 +223,9 @@ export function createCleanup(source: Job, regions: Region[], mode: CleanMode): 
 }
 
 export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
-  Partial<Pick<Job, 'text_reader' | 'text' | 'remove_music' | 'frame' | 'zoom' | 'crop'>>
+  Partial<
+    Pick<Job, 'text_reader' | 'text' | 'remove_music' | 'frame' | 'zoom' | 'crop' | 'heading'>
+  >
 
 export function createEdit(
   source: Job,
@@ -231,6 +234,7 @@ export function createEdit(
   options: EditOptions,
   music: MusicChoice | null,
   brand: File | null = null,
+  headingLayer: File | null = null,
 ): Promise<Job> {
   const body = new FormData()
   body.append('source_job', source.id)
@@ -248,6 +252,10 @@ export function createEdit(
   if (options.frame === 'manual' && options.crop) body.append('crop', JSON.stringify(options.crop))
   appendMusic(body, music)
   if (brand) body.append('brand', brand)
+  if (options.heading && headingLayer) {
+    body.append('heading', JSON.stringify(options.heading))
+    body.append('heading_layer', headingLayer)
+  }
   return requestJob('/api/edits', { method: 'POST', body })
 }
 

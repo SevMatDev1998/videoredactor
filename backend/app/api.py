@@ -20,7 +20,7 @@ from app.cleanup import CleanupError, probe_duration
 from app.config import Settings
 from app.editor import EditorProject
 from app.instagram import InstagramError
-from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore, brand_path
+from app.jobs import ENGLISH_ONLY_MESSAGE, JobQueue, JobStore, brand_path, heading_path
 from app.publishing import MAX_CAPTION_LENGTH, PUBLISHABLE_KINDS, PublishQueue, video_error
 from app.reels import RenderError, clip_range_error, cut_audio
 from app.remote import WAITING
@@ -33,6 +33,7 @@ from app.schemas import (
     CleanMode,
     DownloadMode,
     Frame,
+    Heading,
     InstagramAccount,
     InstagramPost,
     Job,
@@ -72,6 +73,7 @@ REEL_ERASED_MESSAGE = "Этот ролик удален, потому что н�
 MusicVolume = Annotated[float, Form(ge=0, le=1)]
 Zoom = Annotated[float, Form(ge=1, le=2)]
 CROP_MESSAGE = "Выбери область кадра внутри видео"
+HEADING_MESSAGE = "Проверь заголовок: текст до 120 знаков и время больше нуля"
 
 UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 MAX_TITLE_LENGTH = 120
@@ -378,9 +380,12 @@ def build_router(
         frame: Annotated[Frame, Form()] = "fit",
         zoom: Zoom = 1.0,
         crop: Annotated[str | None, Form()] = None,
+        heading: Annotated[str | None, Form()] = None,
+        heading_layer: Annotated[UploadFile | None, File()] = None,
     ) -> Job:
         text_reader = enabled_reader(reader)
         area = crop_area(crop) if frame == "manual" else None
+        titled = read_heading(heading, heading_layer)
         if problem := clip_range_error(start, end):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
         script = text.strip()
@@ -397,6 +402,7 @@ def build_router(
             raise HTTPException(status.HTTP_409_CONFLICT, OTHER_REEL_MESSAGE)
         track = await save_music(music, music_start, music_end, media)
         layer = await save_layer(brand, media, track)
+        written = await save_layer(heading_layer if titled else None, media, track, layer)
         job = store.create(
             "auto",
             kind="edit",
@@ -419,6 +425,7 @@ def build_router(
             frame=frame,
             zoom=zoom,
             crop=area,
+            heading=titled,
         )
         if music and track:
             await music.seek(0)
@@ -426,9 +433,22 @@ def build_router(
                 await run_in_threadpool(shutil.copyfileobj, music.file, kept)
         if layer:
             layer.replace(brand_path(settings.work_dir, job))
+        if written:
+            written.replace(heading_path(settings.work_dir, job))
         project.add(source_job, job.id)
         worker.submit(job.id, media, music=track)
         return job
+
+    def read_heading(heading: str | None, layer: UploadFile | None) -> Heading | None:
+        if not heading:
+            return None
+        try:
+            found = Heading.model_validate_json(heading)
+        except ValidationError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, HEADING_MESSAGE) from exc
+        if layer is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, HEADING_MESSAGE)
+        return found
 
     def crop_area(crop: str | None) -> Rect:
         try:

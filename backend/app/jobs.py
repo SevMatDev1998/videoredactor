@@ -26,11 +26,12 @@ from app.erase import erase_video
 from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
 from app.inpaint import Inpainter, probe_video
 from app.listening import Heard, gaps, heard
-from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
+from app.reels import Layer, Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
     CleanMode,
     DownloadMode,
     Frame,
+    Heading,
     Job,
     JobKind,
     Language,
@@ -125,6 +126,10 @@ def brand_path(work_dir: Path, job: Job) -> Path:
     return work_dir / f"{job.id}.brand.png"
 
 
+def heading_path(work_dir: Path, job: Job) -> Path:
+    return work_dir / f"{job.id}.heading.png"
+
+
 class JobStore:
     def __init__(self, table: JobTable | None = None) -> None:
         self._jobs: JobTable = {} if table is None else table
@@ -161,6 +166,7 @@ class JobStore:
         frame: Frame = "fit",
         zoom: float = 1.0,
         crop: Rect | None = None,
+        heading: Heading | None = None,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -196,6 +202,7 @@ class JobStore:
             frame=frame,
             zoom=zoom,
             crop=crop,
+            heading=heading,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -599,6 +606,9 @@ class JobRunner:
                 voice or speech,
                 brand_path(self._work_dir, job) if job.branded else None,
                 framed,
+                Layer(heading_path(self._work_dir, job), job.heading.seconds)
+                if job.heading
+                else None,
             )
         finally:
             for leftover in (piece, voice_track, subtitles, moves):

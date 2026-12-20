@@ -994,6 +994,11 @@ progress::-moz-progress-bar {
   object-fit: contain;
 }
 
+.brand__preview > .brand__video--cover {
+  object-fit: cover;
+}
+
+
 .stats {
   display: flex;
   flex-direction: column;

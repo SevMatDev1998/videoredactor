@@ -1,14 +1,24 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { findOpenedJob, renderPage } from '../test/router'
 import { TEXT_READERS, jsonResponse, makeJob, stubFetch } from '../test/fakes'
+import type { Heading } from '../api/client'
 import { VideoEditor } from './VideoEditor'
 
 vi.mock('../brand', () => ({
+  brandBottom: () => 420,
   loadBrandFont: async () => undefined,
   paintBrand: () => undefined,
   renderBrand: async () => new File(['layer'], 'brand.png', { type: 'image/png' }),
+}))
+
+const renderHeading = vi.fn(async () => new File(['title'], 'heading.png', { type: 'image/png' }))
+
+vi.mock('../heading', () => ({
+  loadHeadingFont: async () => undefined,
+  paintHeading: () => undefined,
+  renderHeading: (...args: unknown[]) => renderHeading(...(args as [])),
 }))
 
 const URL_TEXT = 'https://youtu.be/jNQXAC9IVRw'
@@ -298,9 +308,20 @@ const savedBrand = {
   logo_name: 'logo.png',
 }
 
-function serveSavedReel(brand: typeof savedBrand | null, branded = false) {
+function serveSavedReel(
+  brand: typeof savedBrand | null,
+  branded = false,
+  extra: Parameters<typeof makeJob>[0] = {},
+) {
   vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10 }))
-  const reel = edit({ status: 'done', source_job: 'yt1', clip_start: 0, clip_end: 8, branded })
+  const reel = edit({
+    status: 'done',
+    source_job: 'yt1',
+    clip_start: 0,
+    clip_end: 8,
+    branded,
+    ...extra,
+  })
   const answers: Record<string, Response> = {
     '/api/editor': jsonResponse(reel),
     '/api/jobs/yt1': jsonResponse(downloaded),
@@ -543,7 +564,7 @@ test('snaps the piece to whole sentences once their text arrives', async () => {
   ready.done = true
 
   expect(await screen.findByLabelText('Текст отрезка')).toBeInTheDocument()
-  expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8')
+  await waitFor(() => expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8'))
   expect(screen.getByLabelText('Конец')).toHaveValue('0:13.9')
   expect(screen.getByLabelText('По предложениям')).toBeChecked()
   const speechBody = fetchMock.mock.calls.find(([url]) => url === '/api/speech')?.[1]
@@ -602,4 +623,56 @@ test('a clicked word moves the player there and its menu closes like a popover',
   await user.click(screen.getByRole('button', { name: 'Начать здесь' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8')
+})
+
+test('puts a title on the reel under the logo for its first seconds', async () => {
+  const user = userEvent.setup()
+  renderHeading.mockClear()
+  const sentTo = serveSavedReel(savedBrand, true)
+  await screen.findByText('Me at the zoo')
+  expect(screen.getByText('Без заголовка')).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Текст заголовка'), '  The game of life 🎭 ')
+  await user.selectOptions(screen.getByLabelText('Где показать'), 'center')
+  await user.selectOptions(screen.getByLabelText('Цвет'), 'yellow')
+  await user.selectOptions(screen.getByLabelText('Сколько показывать'), 'first')
+  await user.clear(screen.getByLabelText('Секунд'))
+  await user.type(screen.getByLabelText('Секунд'), '2.5')
+  expect(screen.getByRole('img', { name: 'Как заголовок будет в ролике' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const body = sentTo('/api/edits')[0]
+  const heading = {
+    text: 'The game of life 🎭',
+    place: 'center',
+    size: 'medium',
+    color: 'yellow',
+    box: true,
+    seconds: 2.5,
+  }
+  expect(JSON.parse(String(body?.get('heading')))).toEqual(heading)
+  expect(body?.get('heading_layer')).toHaveProperty('name', 'heading.png')
+  expect(renderHeading).toHaveBeenCalledWith(heading, { avoidBottom: 420, videoTop: null })
+})
+
+test('opens the saved title and sends none once it is cleared', async () => {
+  const user = userEvent.setup()
+  const saved: Heading = {
+    text: 'Life',
+    place: 'top',
+    size: 'large',
+    color: 'white',
+    box: false,
+    seconds: null,
+  }
+  const sentTo = serveSavedReel(null, false, { heading: saved })
+  expect(await screen.findByLabelText('Текст заголовка')).toHaveValue('Life')
+  expect(screen.getByLabelText('Размер текста')).toHaveValue('large')
+  expect(screen.getByLabelText('Темная плашка под текстом')).not.toBeChecked()
+  await user.clear(screen.getByLabelText('Текст заголовка'))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  expect(sentTo('/api/edits')[0]?.has('heading')).toBe(false)
+  expect(sentTo('/api/edits')[0]?.has('heading_layer')).toBe(false)
 })

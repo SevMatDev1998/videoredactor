@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   createDownload,
@@ -6,6 +6,7 @@ import {
   uploadSource,
   type CleanMode,
   type Frame,
+  type Heading,
   type Rect,
   videoUrl,
   voiceSampleUrl,
@@ -22,7 +23,9 @@ import {
   toRangeText,
   type RangeText,
 } from '../format'
-import { startBox, type Size } from '../framing'
+import { brandBottom } from '../brand'
+import { fitVideoTop, startBox, type Size } from '../framing'
+import { renderHeading } from '../heading'
 import { holdAt } from '../player'
 import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
@@ -38,6 +41,7 @@ import { CleanModeSelect } from './CleanModeSelect'
 import { ClipTranscript } from './ClipTranscript'
 import { CropBox } from './CropBox'
 import { FramePicker } from './FramePicker'
+import { HeadingPicker } from './HeadingPicker'
 import { TextReaderSelect } from './TextReaderSelect'
 import { pickReader } from '../textReaders'
 import { JobProgress } from './JobProgress'
@@ -64,6 +68,14 @@ type TextSource = 'video' | 'own'
 
 const speaksEnglish = (language: TargetLanguage | null) => language === null || language === 'en'
 const SEEK_TOLERANCE = 0.3
+const NO_HEADING: Heading = {
+  text: '',
+  place: 'top',
+  size: 'medium',
+  color: 'white',
+  box: true,
+  seconds: null,
+}
 const clockDown = (seconds: number) => formatClock(Math.floor(seconds * 10) / 10)
 const clockUp = (seconds: number) => formatClock(Math.ceil(seconds * 10) / 10)
 
@@ -129,6 +141,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const [size, setSize] = useState<Size | null>(null)
   const [duration, setDuration] = useState<number | null>(null)
   const [snap, setSnap] = useState(true)
+  const [heading, setHeading] = useState<Heading>(saved?.heading ?? NO_HEADING)
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -144,6 +157,19 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const start = range?.start
   const end = range?.end
   const manual = frame === 'manual'
+  const headingText = heading.text.trim()
+  const logoImage = brand.logo?.image ?? null
+  const brandLayer = useMemo(
+    () => (branded ? { look: brand.look, logo: logoImage } : null),
+    [branded, brand.look, logoImage],
+  )
+  const headingRoom = useMemo(
+    () => ({
+      avoidBottom: brandLayer ? brandBottom(brandLayer.look, brandLayer.logo) : null,
+      videoTop: frame === 'fit' && size ? fitVideoTop(size, zoom) : null,
+    }),
+    [brandLayer, frame, size, zoom],
+  )
   const speech = useSpeech(source?.id ?? null, duration, range, pollIntervalMs)
   const lastHeard = useRef(speech.heard)
 
@@ -221,11 +247,23 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       frame,
       zoom: manual ? 1 : zoom,
       crop: box,
+      heading: headingText ? { ...heading, text: headingText } : null,
     }
     void launch.launch(async () => {
       await brand.save()
       const layer = branded ? await brand.render() : null
-      const job = await createEdit(source, start, end, options, music.choice, layer)
+      const headingLayer = options.heading
+        ? await renderHeading(options.heading, headingRoom)
+        : null
+      const job = await createEdit(
+        source,
+        start,
+        end,
+        options,
+        music.choice,
+        layer,
+        headingLayer,
+      )
       setEditId(job.id)
       return job
     })
@@ -391,6 +429,18 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
               disabled={busy}
               onFrameChange={setFrame}
               onZoomChange={setZoom}
+            />
+          </Step>
+
+          <Step icon="text" title={t('heading.step')} value={headingText || t('heading.none')}>
+            <HeadingPicker
+              look={heading}
+              room={headingRoom}
+              brand={brandLayer}
+              fit={frame === 'fit'}
+              videoSrc={`${videoUrl(source.id)}#t=${start || 0.1}`}
+              disabled={busy}
+              onChange={(change) => setHeading((now) => ({ ...now, ...change }))}
             />
           </Step>
 

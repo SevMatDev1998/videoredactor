@@ -1352,6 +1352,30 @@
               }
             ],
             "title": "Crop"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "heading_layer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Layer"
           }
         },
         "type": "object",
@@ -1811,6 +1835,66 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Heading": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "top",
+              "center"
+            ],
+            "title": "Place",
+            "default": "top"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "title": "Size",
+            "default": "medium"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "yellow"
+            ],
+            "title": "Color",
+            "default": "white"
+          },
+          "box": {
+            "type": "boolean",
+            "title": "Box",
+            "default": true
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Heading"
       },
       "InstagramAccount": {
         "properties": {
@@ -2274,6 +2358,16 @@
             "type": "array",
             "title": "Heard",
             "default": []
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Heading"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

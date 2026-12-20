@@ -37,6 +37,18 @@ export function layoutBrand(look: BrandLook, logo: Size | null, widthPerPixel: n
   }
 }
 
+export function brandBottom(look: BrandLook, logo: Size | null): number | null {
+  if (!look.place.startsWith('top')) return null
+  const name = look.name.trim()
+  const context = name ? document.createElement('canvas').getContext('2d') : null
+  if (context) context.font = nameFont(100)
+  const perPixel = context ? context.measureText(name).width / 100 : 0
+  const layout = layoutBrand(look, logo, perPixel)
+  return layout.name.fontSize
+    ? layout.name.y + layout.name.fontSize / 2
+    : layout.logo.y + layout.logo.height
+}
+
 export async function loadBrandFont(name: string): Promise<void> {
   await document.fonts.load(nameFont(40), name)
 }

@@ -638,6 +638,10 @@ export interface components {
             zoom: number;
             /** Crop */
             crop?: string | null;
+            /** Heading */
+            heading?: string | null;
+            /** Heading Layer */
+            heading_layer?: string | null;
         };
         /** Body_create_job_api_jobs_post */
         Body_create_job_api_jobs_post: {
@@ -849,6 +853,36 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Heading */
+        Heading: {
+            /** Text */
+            text: string;
+            /**
+             * Place
+             * @default top
+             * @enum {string}
+             */
+            place: "top" | "center";
+            /**
+             * Size
+             * @default medium
+             * @enum {string}
+             */
+            size: "small" | "medium" | "large";
+            /**
+             * Color
+             * @default white
+             * @enum {string}
+             */
+            color: "white" | "yellow";
+            /**
+             * Box
+             * @default true
+             */
+            box: boolean;
+            /** Seconds */
+            seconds?: number | null;
+        };
         /** InstagramAccount */
         InstagramAccount: {
             /** Id */
@@ -1007,6 +1041,7 @@ export interface components {
                 number,
                 number
             ][];
+            heading?: components["schemas"]["Heading"] | null;
         };
         /** Rect */
         Rect: {

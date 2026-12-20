@@ -64,6 +64,11 @@ class RenderError(Exception):
     pass
 
 
+class Layer(NamedTuple):
+    path: Path
+    seconds: float | None = None
+
+
 class Music(NamedTuple):
     path: Path
     volume: float
@@ -348,17 +353,19 @@ def render_clip(
     voice: Path | None = None,
     brand: Path | None = None,
     picture: str = BACKGROUND_FILTER,
+    heading: Layer | None = None,
 ) -> None:
     sound = 1 if voice else 0
-    captioned = f"{picture},ass={subtitles.name}"
-    graph = [f"{captioned}[v]"]
-    if brand:
-        layer = sound + (2 if music else 1)
-        graph = [
-            f"{captioned}[base]",
-            f"[{layer}:v]scale={WIDTH}:{HEIGHT}[brand]",
-            "[base][brand]overlay=0:0[v]",
+    layers = [layer for layer in (Layer(brand) if brand else None, heading) if layer]
+    graph = [f"{picture},ass={subtitles.name}[v0]"]
+    first = sound + (2 if music else 1)
+    for index, layer in enumerate(layers):
+        shown = f":enable='lte(t,{layer.seconds})'" if layer.seconds else ""
+        graph += [
+            f"[{first + index}:v]scale={WIDTH}:{HEIGHT}[layer{index}]",
+            f"[v{index}][layer{index}]overlay=0:0{shown}[v{index + 1}]",
         ]
+    graph[-1] = graph[-1].removesuffix(f"[v{len(layers)}]") + "[v]"
     if music:
         graph.append(_audio_graph(f"[{sound}:a:0]", sound + 1, music, duration))
     try:
@@ -374,7 +381,7 @@ def render_clip(
                 str(media.resolve()),
                 *(["-i", str(voice.resolve())] if voice else []),
                 *_music_input(music),
-                *(["-i", str(brand.resolve())] if brand else []),
+                *(arg for layer in layers for arg in ("-i", str(layer.path.resolve()))),
                 "-filter_complex",
                 ";".join(graph),
                 "-map",

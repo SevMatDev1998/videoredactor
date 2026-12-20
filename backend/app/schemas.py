@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 Language = Literal["auto", "ru", "hy", "en"]
 JobStatus = Literal["queued", "processing", "done", "failed"]
@@ -24,6 +24,9 @@ Track = Literal["voice", "music"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
 Frame = Literal["fit", "fill", "face", "manual"]
+HeadingPlace = Literal["top", "center"]
+HeadingSize = Literal["small", "medium", "large"]
+HeadingColor = Literal["white", "yellow"]
 BrandPlace = Literal["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"]
 BrandName = Annotated[str, Field(max_length=40)]
 BrandSize = Annotated[float, Field(ge=0.08, le=0.25)]
@@ -65,6 +68,15 @@ class Region(Area):
     parts: list[Area] = []
 
 
+class Heading(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    place: HeadingPlace = "top"
+    size: HeadingSize = "medium"
+    color: HeadingColor = "white"
+    box: bool = True
+    seconds: Annotated[float, Field(gt=0)] | None = None
+
+
 class Job(BaseModel):
     id: str
     kind: JobKind = "transcript"
@@ -104,6 +116,7 @@ class Job(BaseModel):
     best_height: int | None = None
     words: list[Span] = []
     heard: list[tuple[float, float]] = []
+    heading: Heading | None = None
 
 
 class Brand(BaseModel):

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { moveBox, resizeBox, sharperSize, sourceWidth, startBox } from './framing'
+import { fitVideoTop, moveBox, resizeBox, sharperSize, sourceWidth, startBox } from './framing'
 
 const WIDE = { width: 1920, height: 1080 }
 const TALL = { width: 1080, height: 1920 }
@@ -67,4 +67,10 @@ test.each([
 
 test('a manual box keeps the width of the box', () => {
   expect(sourceWidth('manual', 1, { x: 0, y: 0, w: 0.25, h: 0.8 }, WIDE)).toBeCloseTo(480)
+})
+
+test('knows where a fitted video starts on the reel', () => {
+  expect(fitVideoTop(WIDE, 1)).toBeCloseTo(656.25)
+  expect(fitVideoTop(WIDE, 2)).toBeCloseTo(352.5)
+  expect(fitVideoTop(TALL, 1)).toBe(0)
 })

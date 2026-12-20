@@ -41,6 +41,12 @@ export function resizeBox(box: Rect, size: Size, width: number): Rect {
   return boxOfWidth(size, width, { x: box.x + box.w / 2, y: box.y + box.h / 2 })
 }
 
+export function fitVideoTop(size: Size, zoom: number): number {
+  const height = OUTPUT_WIDTH / ASPECT
+  const scale = Math.min(OUTPUT_WIDTH / size.width, height / size.height) * zoom
+  return (height - Math.min(size.height * scale, height)) / 2
+}
+
 export function sharperSize(size: Size, bestHeight: number | null | undefined): Size {
   if (!bestHeight || bestHeight <= size.height) return size
   const scale = bestHeight / size.height

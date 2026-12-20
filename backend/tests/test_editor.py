@@ -1,11 +1,15 @@
+import io
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.editor import EditorProject
 from app.remote import FileTable
@@ -341,6 +345,123 @@ def test_speech_refuses_a_wrong_range(studio: Studio) -> None:
     with studio.open() as client:
         source = finish_download(client)["id"]
         response = client.post("/api/speech", data={"source_job": source, "start": "3", "end": "1"})
+    assert response.status_code == 422
+
+
+HEADING = {
+    "text": "The game of life 🎭",
+    "place": "top",
+    "size": "medium",
+    "color": "yellow",
+    "box": True,
+    "seconds": 1.0,
+}
+
+
+def heading_layer() -> bytes:
+    picture = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    picture.paste((255, 0, 0, 255), (100, 200, 980, 400))
+    kept = io.BytesIO()
+    picture.save(kept, "PNG")
+    return kept.getvalue()
+
+
+def post_heading(
+    client: TestClient, source: str, heading: dict[str, Any] | str, **extra: Any
+) -> Any:
+    return client.post(
+        "/api/edits",
+        data={
+            "source_job": source,
+            "start": "0",
+            "end": "2",
+            "heading": heading if isinstance(heading, str) else json.dumps(heading),
+        },
+        files={"heading_layer": ("heading.png", heading_layer(), "image/png")},
+        **extra,
+    )
+
+
+def pixel(video: Path, seconds: float, x: int, y: int) -> tuple[int, int, int]:
+    raw = subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-ss", str(seconds), "-i", str(video)),
+            *("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"),
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    red, green, blue = np.frombuffer(raw, np.uint8).reshape(1920, 1080, 3)[y, x]
+    return int(red), int(green), int(blue)
+
+
+@requires_libass
+def test_shows_the_heading_only_for_its_first_seconds(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_heading(client, source, HEADING)
+        assert response.status_code == 202, response.text
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+        reel = tmp_path / "reel.mp4"
+        reel.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
+        restored = client.get("/api/editor").json()
+    assert job["status"] == "done", job["error"]
+    assert job["heading"] == HEADING
+    assert restored["heading"] == HEADING
+    early, late = pixel(reel, 0.3, 540, 300), pixel(reel, 1.6, 540, 300)
+    assert early[0] > 180 and early[1] < 80
+    assert not (late[0] > 180 and late[1] < 80)
+
+
+@requires_libass
+def test_a_heading_for_the_whole_reel_stays_to_the_end(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_heading(client, source, {**HEADING, "seconds": None})
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+        reel = tmp_path / "reel.mp4"
+        reel.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
+    assert pixel(reel, 1.8, 540, 300)[0] > 180
+
+
+@requires_libass
+def test_changing_only_the_heading_repeats_nothing_else(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, clean="true")
+        before = (studio.detector.frames, studio.inpainter.calls)
+        response = post_heading(
+            client,
+            source,
+            HEADING,
+        )
+        job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    assert len(studio.transcriber.calls) == 1
+    assert (studio.detector.frames, studio.inpainter.calls) == before
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "not json",
+        json.dumps({**HEADING, "text": "   "}),
+        json.dumps({**HEADING, "text": "x" * 121}),
+        json.dumps({**HEADING, "seconds": 0}),
+        json.dumps({**HEADING, "place": "bottom"}),
+    ],
+)
+def test_refuses_a_heading_it_cannot_show(studio: Studio, heading: str) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_heading(client, source, heading)
+    assert response.status_code == 422
+
+
+def test_a_heading_needs_its_picture(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_edit(client, source, heading=json.dumps(HEADING))
     assert response.status_code == 422
 
 

@@ -301,6 +301,25 @@ export const en: Messages = {
     englishOnly:
       'Voices are English only for now: to replace the voice, choose English subtitles or "Same as video" for an English video.',
   },
+  heading: {
+    step: 'Title',
+    none: 'No title',
+    text: 'Title text',
+    textHint:
+      '1-2 lines, emoji welcome. Enter starts a new line. The title never covers the subtitles or the logo.',
+    place: 'Position on screen',
+    places: { top: 'Top', center: 'Center' },
+    size: 'Text size',
+    sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
+    color: 'Color',
+    colors: { white: 'White', yellow: 'Yellow' },
+    box: 'Dark box behind the text',
+    time: 'How long to show it',
+    whole: 'Whole reel',
+    first: 'Only at the start',
+    seconds: 'Seconds',
+    preview: 'How the title will look in the reel',
+  },
   speech: {
     snap: 'Snap to sentences',
     hearing: 'Recognizing the speech: {{percent}}%',
@@ -478,6 +497,7 @@ export const en: Messages = {
         'If needed, tick "Remove text and logos": all found text is erased automatically. The higher the cleaning quality, the cleaner the result and the longer the wait. "Low quality" takes seconds but may leave a smudge.',
         'In "Text source" choose "Speech from the video" or "My own text". The voice reads your English text instead of the original sound, and it also appears as subtitles.',
         'For speech from the video, choose the subtitle language.',
+        'In "Title" write 1-2 lines of text, emoji welcome. Choose where to show it (top or center), the size, the color and a dark box behind the text. Show it for the whole reel or only for the first seconds. It places itself so it never covers the subtitles or the logo.',
         'If you want another voice, tick "Replace voice" and choose a voice. The original sound is removed and the voice reads the subtitle text. Voices are English only for now.',
         'Add background music if you like: a file or a YouTube or Instagram link, and choose a piece of the track. Then click "Make video".',
         'To fix something, click "Edit": the settings stay, and only what depends on the change is made again. "New reel" deletes the current reel, so download it first.',
