@@ -27,6 +27,8 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     zoom: 1,
     words: [],
     heard: [],
+    own_place: 'end',
+    crossfade: true,
     error: null,
     ...overrides,
   }

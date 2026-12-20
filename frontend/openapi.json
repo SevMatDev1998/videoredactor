@@ -1376,6 +1376,53 @@
               }
             ],
             "title": "Heading Layer"
+          },
+          "own_video": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Video"
+          },
+          "own_place": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "title": "Own Place",
+            "default": "end"
+          },
+          "crossfade": {
+            "type": "boolean",
+            "title": "Crossfade",
+            "default": true
+          },
+          "own_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Start"
+          },
+          "own_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own End"
           }
         },
         "type": "object",
@@ -2368,6 +2415,53 @@
                 "type": "null"
               }
             ]
+          },
+          "own_video": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Video"
+          },
+          "own_place": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "title": "Own Place",
+            "default": "end"
+          },
+          "crossfade": {
+            "type": "boolean",
+            "title": "Crossfade",
+            "default": true
+          },
+          "own_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Start"
+          },
+          "own_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own End"
           }
         },
         "type": "object",

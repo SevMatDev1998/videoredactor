@@ -1354,3 +1354,9 @@ select,
   padding: 4px 10px;
   font-size: 13px;
 }
+
+.own__player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

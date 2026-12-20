@@ -16,6 +16,10 @@ SENTENCE_END = (".", "!", "?")
 MAX_PAUSE_SECONDS = 0.6
 MUSIC_FADE_IN_SECONDS = 1.0
 MUSIC_FADE_OUT_SECONDS = 2.0
+CROSSFADE_SECONDS = 0.25
+SAMPLE_RATE = 48000
+LOUDNESS = "loudnorm=I=-16:TP=-1.5:LRA=11"
+SILENCE = f"anullsrc=r={SAMPLE_RATE}:cl=stereo"
 
 ASS_HEADER = f"""[Script Info]
 ScriptType: v4.00+
@@ -57,6 +61,12 @@ BACKGROUND_FILTER = (
     f"crop={WIDTH}:{HEIGHT},gblur=sigma=40,eq=brightness=-0.25[bg];"
     f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease[fg];"
     "[bg][fg]overlay=(W-w)/2:(H-h)/2"
+)
+
+
+FILL_PICTURE = (
+    f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+    f"crop={WIDTH}:{HEIGHT},setsar=1"
 )
 
 
@@ -342,6 +352,54 @@ def _render_over_video(
         background.unlink(missing_ok=True)
 
 
+class Overlay(NamedTuple):
+    subtitles: Path
+    music: Music | None
+    layers: list[Layer]
+
+
+def _compose(
+    inputs: list[str],
+    count: int,
+    picture: str,
+    sound: tuple[str, str],
+    overlay: Overlay,
+    duration: float,
+    target: Path,
+    ffmpeg: str,
+    joining: list[str] | None = None,
+) -> None:
+    music, layers = overlay.music, overlay.layers
+    graph = [*(joining or []), f"{picture},ass={overlay.subtitles.name}[v0]"]
+    first = count + (1 if music else 0)
+    for index, layer in enumerate(layers):
+        shown = f":enable='lte(t,{layer.seconds})'" if layer.seconds else ""
+        graph += [
+            f"[{first + index}:v]scale={WIDTH}:{HEIGHT}[layer{index}]",
+            f"[v{index}][layer{index}]overlay=0:0{shown}[v{index + 1}]",
+        ]
+    graph[-1] = graph[-1].removesuffix(f"[v{len(layers)}]") + "[v]"
+    if music:
+        graph.append(_audio_graph(sound[0], count, music, duration))
+    try:
+        _run(
+            [
+                *(ffmpeg, "-nostdin", "-loglevel", "error", "-y"),
+                *inputs,
+                *_music_input(music),
+                *(arg for layer in layers for arg in ("-i", str(layer.path.resolve()))),
+                *("-filter_complex", ";".join(graph), "-map", "[v]"),
+                *("-map", "[a]" if music else sound[1]),
+                *ENCODE_ARGS,
+                str(target.resolve()),
+            ],
+            cwd=overlay.subtitles.parent,
+        )
+    except RenderError:
+        target.unlink(missing_ok=True)
+        raise
+
+
 def render_clip(
     media: Path,
     start: float,
@@ -356,46 +414,102 @@ def render_clip(
     heading: Layer | None = None,
 ) -> None:
     sound = 1 if voice else 0
-    layers = [layer for layer in (Layer(brand) if brand else None, heading) if layer]
-    graph = [f"{picture},ass={subtitles.name}[v0]"]
-    first = sound + (2 if music else 1)
-    for index, layer in enumerate(layers):
-        shown = f":enable='lte(t,{layer.seconds})'" if layer.seconds else ""
-        graph += [
-            f"[{first + index}:v]scale={WIDTH}:{HEIGHT}[layer{index}]",
-            f"[v{index}][layer{index}]overlay=0:0{shown}[v{index + 1}]",
-        ]
-    graph[-1] = graph[-1].removesuffix(f"[v{len(layers)}]") + "[v]"
-    if music:
-        graph.append(_audio_graph(f"[{sound}:a:0]", sound + 1, music, duration))
+    inputs = [
+        *piece_args(start, duration),
+        *("-i", str(media.resolve())),
+        *(["-i", str(voice.resolve())] if voice else []),
+    ]
+    _compose(
+        inputs,
+        sound + 1,
+        picture,
+        (f"[{sound}:a:0]", f"{sound}:a:0"),
+        Overlay(subtitles, music, layers_of(brand, heading)),
+        duration,
+        target,
+        ffmpeg,
+    )
+
+
+def layers_of(brand: Path | None, heading: Layer | None) -> list[Layer]:
+    return [layer for layer in (Layer(brand) if brand else None, heading) if layer]
+
+
+def _has_audio(media: Path) -> bool:
+    result = subprocess.run(
+        [
+            *("ffprobe", "-v", "error", "-select_streams", "a"),
+            *("-show_entries", "stream=index", "-of", "csv=p=0", str(media)),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return bool(result.stdout.strip())
+
+
+def render_part(
+    media: Path,
+    duration: float,
+    picture: str,
+    target: Path,
+    ffmpeg: str,
+    sound: Path | None = None,
+    cwd: Path | None = None,
+    start: float = 0.0,
+) -> None:
+    heard = sound or media
+    silent = not _has_audio(heard)
+    voice = ["-f", "lavfi", "-t", str(duration), "-i", SILENCE] if silent else ["-i", str(heard)]
+    sound_input = "1:a:0" if sound or silent else "0:a:0"
+    graph = (
+        f"{picture},fps={FPS},format=yuv420p[v];"
+        f"[{sound_input}]{LOUDNESS},aresample={SAMPLE_RATE},aformat=channel_layouts=stereo[a]"
+    )
     try:
         _run(
             [
-                ffmpeg,
-                "-nostdin",
-                "-loglevel",
-                "error",
-                "-y",
-                *piece_args(start, duration),
-                "-i",
-                str(media.resolve()),
-                *(["-i", str(voice.resolve())] if voice else []),
-                *_music_input(music),
-                *(arg for layer in layers for arg in ("-i", str(layer.path.resolve()))),
-                "-filter_complex",
-                ";".join(graph),
-                "-map",
-                "[v]",
-                "-map",
-                "[a]" if music else f"{sound}:a:0",
-                *ENCODE_ARGS,
-                str(target.resolve()),
+                *(ffmpeg, "-nostdin", "-loglevel", "error", "-y"),
+                *("-ss", str(start), "-t", str(duration), "-i", str(media.resolve())),
+                *(voice if sound or silent else []),
+                *("-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-t", str(duration)),
+                *("-c:v", "libx264", "-preset", "veryfast", "-crf", "18"),
+                *("-c:a", "aac", "-b:a", "192k", str(target.resolve())),
             ],
-            cwd=subtitles.parent,
+            cwd=cwd,
         )
     except RenderError:
         target.unlink(missing_ok=True)
         raise
+
+
+def join_parts(
+    first: Path,
+    second: Path,
+    first_length: float,
+    total: float,
+    fade: float,
+    overlay: Overlay,
+    target: Path,
+    ffmpeg: str,
+) -> None:
+    if fade:
+        picture = f"[0:v][1:v]xfade=transition=fade:duration={fade}:offset={first_length - fade}"
+        joining = [f"[0:a][1:a]acrossfade=d={fade}[joined]"]
+    else:
+        picture = "[vjoined]null"
+        joining = ["[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[vjoined][joined]"]
+    _compose(
+        ["-i", str(first.resolve()), "-i", str(second.resolve())],
+        2,
+        picture,
+        ("[joined]", "[joined]"),
+        overlay,
+        total,
+        target,
+        ffmpeg,
+        joining,
+    )
 
 
 def cut_video(media: Path, start: float, duration: float, target: Path, ffmpeg: str) -> None:

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import {
   createDownload,
@@ -7,6 +7,7 @@ import {
   type CleanMode,
   type Frame,
   type Heading,
+  type Job,
   type Rect,
   videoUrl,
   voiceSampleUrl,
@@ -17,8 +18,6 @@ import {
 import {
   EMPTY_RANGE,
   exactClock,
-  formatClock,
-  parseTime,
   readRange,
   toRangeText,
   type RangeText,
@@ -31,9 +30,9 @@ import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
 import { useMusic } from '../hooks/useMusic'
+import { useJob } from '../hooks/useJob'
 import { useRenderJob } from '../hooks/useRenderJob'
-import { useSpeech, type Speech } from '../hooks/useSpeech'
-import { isHeard, snapEnd, snapStart } from '../sentences'
+import { useSentenceRange } from '../hooks/useSentenceRange'
 import { EDITOR } from '../pages'
 import { VOICES } from '../voices'
 import { BrandPicker } from './BrandPicker'
@@ -42,6 +41,7 @@ import { ClipTranscript } from './ClipTranscript'
 import { CropBox } from './CropBox'
 import { FramePicker } from './FramePicker'
 import { HeadingPicker } from './HeadingPicker'
+import { OwnVideoPicker } from './OwnVideoPicker'
 import { TextReaderSelect } from './TextReaderSelect'
 import { pickReader } from '../textReaders'
 import { JobProgress } from './JobProgress'
@@ -68,6 +68,8 @@ type TextSource = 'video' | 'own'
 
 const speaksEnglish = (language: TargetLanguage | null) => language === null || language === 'en'
 const SEEK_TOLERANCE = 0.3
+const CROSSFADE_SECONDS = 0.25
+const LONGEST_REEL = 60
 const NO_HEADING: Heading = {
   text: '',
   place: 'top',
@@ -76,23 +78,6 @@ const NO_HEADING: Heading = {
   box: true,
   seconds: null,
 }
-const clockDown = (seconds: number) => formatClock(Math.floor(seconds * 10) / 10)
-const clockUp = (seconds: number) => formatClock(Math.ceil(seconds * 10) / 10)
-
-function snapRange(speech: Speech, value: RangeText, key: keyof RangeText): RangeText {
-  const start = parseTime(value.start)
-  const end = parseTime(value.end)
-  if (key === 'start' && start !== null && isHeard(speech.heard, start, start)) {
-    return { ...value, start: clockDown(snapStart(speech.words, start)) }
-  }
-  if (key === 'end' && end !== null && isHeard(speech.heard, end, end)) {
-    return { ...value, end: clockUp(snapEnd(speech.words, end, start ?? 0)) }
-  }
-  return value
-}
-
-const snapBoth = (speech: Speech, value: RangeText) =>
-  snapRange(speech, snapRange(speech, value, 'start'), 'end')
 
 export function VideoEditor(props: Props) {
   const { draft, error } = useDraft()
@@ -140,8 +125,20 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null)
   const [size, setSize] = useState<Size | null>(null)
   const [duration, setDuration] = useState<number | null>(null)
-  const [snap, setSnap] = useState(true)
   const [heading, setHeading] = useState<Heading>(saved?.heading ?? NO_HEADING)
+  const [ownId, setOwnId] = useState<string | null>(saved?.own_video ?? null)
+  const [ownUploading, setOwnUploading] = useState(false)
+  const [ownError, setOwnError] = useState<string | null>(null)
+  const [ownRangeText, setOwnRangeText] = useState<RangeText>(() =>
+    saved?.own_video ? toRangeText(saved.own_start, saved.own_end) : EMPTY_RANGE,
+  )
+  const [ownDuration, setOwnDuration] = useState<number | null>(null)
+  const [ownPlayer, setOwnPlayer] = useState<HTMLVideoElement | null>(null)
+  const [ownPlace, setOwnPlace] = useState<Job['own_place']>(saved?.own_place ?? 'end')
+  const [crossfade, setCrossfade] = useState(saved?.crossfade ?? true)
+  const own = useJob(ownId, pollIntervalMs)
+  const ownReady = own.job?.status === 'done'
+  const ownWaiting = ownUploading || (ownId !== null && !ownReady && own.job?.status !== 'failed')
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -170,36 +167,32 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
     }),
     [brandLayer, frame, size, zoom],
   )
-  const speech = useSpeech(source?.id ?? null, duration, range, pollIntervalMs)
-  const lastHeard = useRef(speech.heard)
-
-  useEffect(() => {
-    const before = lastHeard.current
-    lastHeard.current = speech.heard
-    if (!snap || before === speech.heard) return
-    setRangeText((current) => {
-      const { range: chosen } = readRange(current)
-      if (chosen?.start === undefined || chosen.end === undefined) return current
-      const arrived =
-        isHeard(speech.heard, chosen.start, chosen.end) &&
-        !isHeard(before, chosen.start, chosen.end)
-      return arrived ? snapBoth(speech, current) : current
-    })
-  }, [speech, snap])
-
-  const adjustRange = (value: RangeText, key: keyof RangeText) =>
-    snap ? snapRange(speech, value, key) : value
-
-  const changeSnap = (next: boolean) => {
-    setSnap(next)
-    if (next) setRangeText((current) => snapBoth(speech, current))
-  }
-
-  const pickWord = (key: keyof RangeText, seconds: number) =>
-    setRangeText((current) => ({
-      ...current,
-      [key]: key === 'start' ? clockDown(seconds) : clockUp(seconds),
-    }))
+  const sentences = useSentenceRange(
+    source?.id ?? null,
+    duration,
+    rangeText,
+    setRangeText,
+    pollIntervalMs,
+  )
+  const ownSentences = useSentenceRange(
+    ownReady ? ownId : null,
+    ownDuration,
+    ownRangeText,
+    setOwnRangeText,
+    pollIntervalMs,
+  )
+  const ownRange = readRange(ownRangeText).range
+  const quoteLength = start !== undefined && end !== undefined ? end - start : null
+  const ownLength =
+    ownRange?.start !== undefined && ownRange.end !== undefined
+      ? ownRange.end - ownRange.start
+      : ownDuration
+  const total =
+    quoteLength === null
+      ? null
+      : ownReady && ownLength !== null
+        ? quoteLength + ownLength - (crossfade ? CROSSFADE_SECONDS : 0)
+        : quoteLength
   const box = manual ? (crop ?? (size ? startBox(size) : null)) : null
 
   useEffect(() => {
@@ -214,6 +207,19 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
     if (video.videoWidth && video.videoHeight) {
       setSize({ width: video.videoWidth, height: video.videoHeight })
     }
+  }
+
+  const loadOwn = (file: File) => {
+    setOwnUploading(true)
+    setOwnError(null)
+    uploadSource(file)
+      .then((job) => {
+        setOwnId(job.id)
+        setOwnRangeText(EMPTY_RANGE)
+        setOwnDuration(null)
+      })
+      .catch((err: unknown) => setOwnError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setOwnUploading(false))
   }
 
   const loadFile = (file: File | undefined) => {
@@ -248,6 +254,11 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       zoom: manual ? 1 : zoom,
       crop: box,
       heading: headingText ? { ...heading, text: headingText } : null,
+      own_video: ownReady ? ownId : null,
+      own_place: ownPlace,
+      crossfade,
+      own_start: ownReady ? (ownRange?.start ?? null) : null,
+      own_end: ownReady ? (ownRange?.end ?? null) : null,
     }
     void launch.launch(async () => {
       await brand.save()
@@ -359,23 +370,30 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           onChange={setRangeText}
           onVideo={watchVideo}
           framing={manual}
-          adjust={adjustRange}
+          adjust={sentences.adjust}
         >
           {box && player && size && (
             <CropBox video={player} size={size} box={box} disabled={busy} onChange={setCrop} />
           )}
         </RangePicker>
         <ClipTranscript
-          speech={speech}
+          speech={sentences.speech}
           duration={duration}
           start={start}
           end={end}
-          snap={snap}
+          snap={sentences.snap}
           disabled={busy}
-          onSnapChange={changeSnap}
-          onPick={pickWord}
+          onSnapChange={sentences.changeSnap}
+          onPick={sentences.pickWord}
           onSeek={(seconds) => player && holdAt(player, seconds)}
         />
+        {total !== null && (
+          <p className={total > LONGEST_REEL ? 'warning' : 'status'}>
+            {t(total > LONGEST_REEL ? 'editor.tooLong' : 'editor.total', {
+              seconds: Math.round(total * 10) / 10,
+            })}
+          </p>
+        )}
       </div>
 
       <div className="editor__settings">
@@ -442,6 +460,54 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
               disabled={busy}
               onChange={(change) => setHeading((now) => ({ ...now, ...change }))}
             />
+          </Step>
+
+          <Step
+            icon="camera"
+            title={t('own.step')}
+            value={ownReady ? `${own.job?.title ?? ''}, ${t(`own.${ownPlace}`)}` : t('own.none')}
+          >
+            <OwnVideoPicker
+              job={own.job}
+              uploading={ownUploading}
+              error={ownError ?? own.error}
+              place={ownPlace}
+              crossfade={crossfade}
+              disabled={busy}
+              onFile={loadOwn}
+              onRemove={() => setOwnId(null)}
+              onPlaceChange={setOwnPlace}
+              onCrossfadeChange={setCrossfade}
+            >
+              {ownId && (
+                <>
+                  <RangePicker
+                    src={videoUrl(ownId)}
+                    value={ownRangeText}
+                    disabled={busy}
+                    onChange={setOwnRangeText}
+                    onVideo={(video) => {
+                      setOwnPlayer(video)
+                      if (Number.isFinite(video.duration)) setOwnDuration(video.duration)
+                    }}
+                    adjust={ownSentences.adjust}
+                    context={t('own.step')}
+                  />
+                  <ClipTranscript
+                    speech={ownSentences.speech}
+                    duration={ownDuration}
+                    start={ownRange?.start}
+                    end={ownRange?.end}
+                    snap={ownSentences.snap}
+                    disabled={busy}
+                    onSnapChange={ownSentences.changeSnap}
+                    onPick={ownSentences.pickWord}
+                    onSeek={(seconds) => ownPlayer && holdAt(ownPlayer, seconds)}
+                    context={t('own.step')}
+                  />
+                </>
+              )}
+            </OwnVideoPicker>
           </Step>
 
           <Step
@@ -561,6 +627,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
               end === undefined ||
               (ownText && !script) ||
               (manual && !box) ||
+              ownWaiting ||
               !music.ready ||
               brand.loading ||
               busy

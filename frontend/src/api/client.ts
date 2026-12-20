@@ -224,7 +224,21 @@ export function createCleanup(source: Job, regions: Region[], mode: CleanMode): 
 
 export type EditOptions = Pick<Job, 'translate_to' | 'clean' | 'clean_mode' | 'voice'> &
   Partial<
-    Pick<Job, 'text_reader' | 'text' | 'remove_music' | 'frame' | 'zoom' | 'crop' | 'heading'>
+    Pick<
+      Job,
+      | 'text_reader'
+      | 'text'
+      | 'remove_music'
+      | 'frame'
+      | 'zoom'
+      | 'crop'
+      | 'heading'
+      | 'own_video'
+      | 'own_place'
+      | 'crossfade'
+      | 'own_start'
+      | 'own_end'
+    >
   >
 
 export function createEdit(
@@ -252,6 +266,13 @@ export function createEdit(
   if (options.frame === 'manual' && options.crop) body.append('crop', JSON.stringify(options.crop))
   appendMusic(body, music)
   if (brand) body.append('brand', brand)
+  if (options.own_video) {
+    body.append('own_video', options.own_video)
+    body.append('own_place', options.own_place ?? 'end')
+    body.append('crossfade', String(options.crossfade ?? true))
+    if (options.own_start != null) body.append('own_start', String(options.own_start))
+    if (options.own_end != null) body.append('own_end', String(options.own_end))
+  }
   if (options.heading && headingLayer) {
     body.append('heading', JSON.stringify(options.heading))
     body.append('heading_layer', headingLayer)

@@ -6,7 +6,7 @@ import uuid
 import wave
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Protocol, cast, get_args
+from typing import NamedTuple, Protocol, cast, get_args
 
 from app.audio import AudioExtractionError, extract_audio
 from app.cleanup import (
@@ -15,6 +15,7 @@ from app.cleanup import (
     SCAN_FPS,
     CleanupError,
     TextDetector,
+    probe_duration,
     remove_regions,
     scan_video,
     widened,
@@ -26,7 +27,21 @@ from app.erase import erase_video
 from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
 from app.inpaint import Inpainter, probe_video
 from app.listening import Heard, gaps, heard
-from app.reels import Layer, Music, RenderError, build_captions, cut_video, render_clip, render_reel
+from app.reels import (
+    CROSSFADE_SECONDS,
+    FILL_PICTURE,
+    Layer,
+    Music,
+    Overlay,
+    RenderError,
+    build_captions,
+    cut_video,
+    join_parts,
+    layers_of,
+    render_clip,
+    render_part,
+    render_reel,
+)
 from app.schemas import (
     CleanMode,
     DownloadMode,
@@ -35,6 +50,7 @@ from app.schemas import (
     Job,
     JobKind,
     Language,
+    OwnPlace,
     PublishTarget,
     Rect,
     Region,
@@ -71,6 +87,7 @@ NO_SPEAKER_MESSAGE = "Озвучка не настроена на сервере
 NO_DOWNLOADER_MESSAGE = "Скачивание не настроено на сервере"
 NO_TEXT_DETECTOR_MESSAGE = "Поиск текста не настроен на сервере"
 NO_SEPARATOR_MESSAGE = "Разделение звука не настроено на сервере"
+OWN_VIDEO_MISSING_MESSAGE = "Свое видео не найдено, загрузи его еще раз"
 NO_INPAINTER_MESSAGE = "Дорисовка фона не настроена на сервере"
 ENGLISH_ONLY_MESSAGE = (
     "Голоса пока говорят только по-английски. Выбери английские субтитры "
@@ -91,6 +108,31 @@ def _stage_ends(diarize: bool, translate: bool) -> tuple[float, float]:
     diarize_weight = DIARIZE_WEIGHT if diarize else 0.0
     total = transcribe + diarize_weight + (TRANSLATE_WEIGHT if translate else 0.0)
     return transcribe / total, (transcribe + diarize_weight) / total
+
+
+class Part(NamedTuple):
+    video: Path
+    length: float
+    transcript: Transcript
+    captions: list[str | None]
+
+
+def shifted(segments: list[TranscribedSegment], seconds: float) -> list[TranscribedSegment]:
+    return [
+        segment.model_copy(
+            update={
+                "start": segment.start + seconds,
+                "end": segment.end + seconds,
+                "words": [
+                    word.model_copy(
+                        update={"start": word.start + seconds, "end": word.end + seconds}
+                    )
+                    for word in segment.words
+                ],
+            }
+        )
+        for segment in segments
+    ]
 
 
 class JobTable(Protocol):
@@ -167,6 +209,11 @@ class JobStore:
         zoom: float = 1.0,
         crop: Rect | None = None,
         heading: Heading | None = None,
+        own_video: str | None = None,
+        own_place: OwnPlace = "end",
+        crossfade: bool = True,
+        own_start: float | None = None,
+        own_end: float | None = None,
     ) -> Job:
         job = Job(
             id=uuid.uuid4().hex,
@@ -203,6 +250,11 @@ class JobStore:
             zoom=zoom,
             crop=crop,
             heading=heading,
+            own_video=own_video,
+            own_place=own_place,
+            crossfade=crossfade,
+            own_start=own_start,
+            own_end=own_end,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -592,29 +644,112 @@ class JobRunner:
                 voice = self._dub(job, lines, duration, voice_track, drafts)
             self._store.update(job.id, progress=0.85)
             captions = texts if texts is not None else [seg.translation for seg in segments]
-            subtitles.write_text(
-                build_captions(transcript.segments, list(captions)), encoding="utf-8"
-            )
-            render_clip(
-                video,
-                0,
-                duration,
-                subtitles,
-                self.output_path(job),
-                self._render_ffmpeg,
-                music,
-                voice or speech,
-                brand_path(self._work_dir, job) if job.branded else None,
-                framed,
-                Layer(heading_path(self._work_dir, job), job.heading.seconds)
-                if job.heading
-                else None,
-            )
+            spoken_part = Part(video, duration, transcript, list(captions))
+            overlay = Overlay(subtitles, music, self._layers(job))
+            if job.own_video:
+                self._join_own(job, spoken_part, framed, voice or speech, overlay, drafts)
+            else:
+                subtitles.write_text(
+                    build_captions(transcript.segments, list(captions)), encoding="utf-8"
+                )
+                render_clip(
+                    video,
+                    0,
+                    duration,
+                    subtitles,
+                    self.output_path(job),
+                    self._render_ffmpeg,
+                    music,
+                    voice or speech,
+                    brand_path(self._work_dir, job) if job.branded else None,
+                    framed,
+                    self._heading(job),
+                )
         finally:
             for leftover in (piece, voice_track, subtitles, moves):
                 leftover.unlink(missing_ok=True)
             drafts.close()
         self._finish_captioned(job, transcript, segments, error)
+
+    def _heading(self, job: Job) -> Layer | None:
+        if job.heading is None:
+            return None
+        return Layer(heading_path(self._work_dir, job), job.heading.seconds)
+
+    def _layers(self, job: Job) -> list[Layer]:
+        return layers_of(
+            brand_path(self._work_dir, job) if job.branded else None, self._heading(job)
+        )
+
+    def _join_own(
+        self,
+        job: Job,
+        quote: Part,
+        framed: str,
+        sound: Path | None,
+        overlay: Overlay,
+        drafts: Drafts,
+    ) -> None:
+        own = self._own_part(job, drafts)
+        rendered = self._work_dir / f"{job.id}.quote.mp4"
+        try:
+            render_part(
+                quote.video,
+                quote.length,
+                framed,
+                rendered,
+                self._render_ffmpeg,
+                sound,
+                self._work_dir,
+            )
+            parts = [quote._replace(video=rendered), own]
+            first, second = parts if job.own_place == "end" else parts[::-1]
+            fade = CROSSFADE_SECONDS if job.crossfade else 0.0
+            later = first.length - fade
+            segments = [*first.transcript.segments, *shifted(second.transcript.segments, later)]
+            overlay.subtitles.write_text(
+                build_captions(segments, [*first.captions, *second.captions]), encoding="utf-8"
+            )
+            join_parts(
+                first.video,
+                second.video,
+                first.length,
+                later + second.length,
+                fade,
+                overlay,
+                self.output_path(job),
+                self._render_ffmpeg,
+            )
+        finally:
+            rendered.unlink(missing_ok=True)
+
+    def _own_part(self, job: Job, drafts: Drafts) -> Part:
+        own = self._store.get(job.own_video or "")
+        if own is None:
+            raise ValueError(OWN_VIDEO_MISSING_MESSAGE)
+        ready = drafts.path(".mp4", "own", own.id, job.own_start, job.own_end)
+        heard = ready.with_suffix(".json")
+        if not (ready.is_file() and heard.is_file()):
+            made = self._work_dir / f"{job.id}.own.mp4"
+            sound = self._work_dir / f"{job.id}.own.wav"
+            try:
+                source = self.output_path(own)
+                start = job.own_start or 0.0
+                end = job.own_end or probe_duration(source)
+                render_part(
+                    source, end - start, FILL_PICTURE, made, self._render_ffmpeg, start=start
+                )
+                extract_audio(made, sound)
+                transcript = self._transcriber.transcribe(
+                    sound, "en", self._progress(job, 0.85, 0.9)
+                )
+                made.replace(ready)
+                heard.write_text(transcript.model_dump_json(), encoding="utf-8")
+            finally:
+                made.unlink(missing_ok=True)
+                sound.unlink(missing_ok=True)
+        transcript = Transcript.model_validate_json(heard.read_text(encoding="utf-8"))
+        return Part(ready, probe_duration(ready), transcript, [None] * len(transcript.segments))
 
     def _edit_piece(
         self, job: Job, media: Path, piece: Path, drafts: Drafts, share: tuple[float, float]

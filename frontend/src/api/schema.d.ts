@@ -642,6 +642,23 @@ export interface components {
             heading?: string | null;
             /** Heading Layer */
             heading_layer?: string | null;
+            /** Own Video */
+            own_video?: string | null;
+            /**
+             * Own Place
+             * @default end
+             * @enum {string}
+             */
+            own_place: "start" | "end";
+            /**
+             * Crossfade
+             * @default true
+             */
+            crossfade: boolean;
+            /** Own Start */
+            own_start?: number | null;
+            /** Own End */
+            own_end?: number | null;
         };
         /** Body_create_job_api_jobs_post */
         Body_create_job_api_jobs_post: {
@@ -1042,6 +1059,23 @@ export interface components {
                 number
             ][];
             heading?: components["schemas"]["Heading"] | null;
+            /** Own Video */
+            own_video?: string | null;
+            /**
+             * Own Place
+             * @default end
+             * @enum {string}
+             */
+            own_place: "start" | "end";
+            /**
+             * Crossfade
+             * @default true
+             */
+            crossfade: boolean;
+            /** Own Start */
+            own_start?: number | null;
+            /** Own End */
+            own_end?: number | null;
         };
         /** Rect */
         Rect: {

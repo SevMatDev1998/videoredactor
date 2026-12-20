@@ -21,6 +21,7 @@ class Speech(BaseModel):
 class EditorState(BaseModel):
     source: str
     edits: list[str]
+    kept: list[str] = []
 
 
 def skip() -> None:
@@ -45,10 +46,14 @@ class EditorProject:
         except (FileNotFoundError, ValidationError):
             return None
 
-    def add(self, source: str, edit: str) -> None:
+    def add(self, source: str, edit: str, *kept: str) -> None:
         state = self.read()
-        edits = state.edits if state and state.source == source else []
-        fresh = EditorState(source=source, edits=[*edits, edit])
+        same = state is not None and state.source == source
+        edits = state.edits if state and same else []
+        known = state.kept if state and same else []
+        fresh = EditorState(
+            source=source, edits=[*edits, edit], kept=[*known, *(k for k in kept if k not in known)]
+        )
         partial = self._file.with_suffix(".partial")
         partial.write_text(fresh.model_dump_json(), encoding="utf-8")
         partial.replace(self._file)
@@ -57,7 +62,7 @@ class EditorProject:
         state = self.read()
         if state is None:
             return False
-        ids = {state.source, *state.edits}
+        ids = {state.source, *state.edits, *state.kept}
         return path.name in (STATE_FILE, DRAFTS_DIR) or path.name.split(".")[0] in ids
 
     def erase(self) -> None:

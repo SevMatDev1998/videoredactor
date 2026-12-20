@@ -465,6 +465,143 @@ def test_a_heading_needs_its_picture(studio: Studio) -> None:
     assert response.status_code == 422
 
 
+def own_video(tmp_path: Path, seconds: float = 2, volume: float = 1.0) -> Path:
+    path = tmp_path / "mine.mp4"
+    subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi"),
+            *("-i", f"testsrc=size=36x64:rate=30:duration={seconds}"),
+            *("-f", "lavfi", "-i", f"sine=frequency=330:duration={seconds},volume={volume}"),
+            *("-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path)),
+        ],
+        check=True,
+    )
+    return path
+
+
+def upload_own(client: TestClient, video: Path) -> str:
+    response = client.post("/api/sources", files={"video": ("mine.mp4", video.read_bytes())})
+    job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    return str(job["id"])
+
+
+def reel_of(client: TestClient, job: dict[str, Any], target: Path) -> Path:
+    target.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
+    return target
+
+
+def length_of(video: Path) -> float:
+    return float(
+        subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "csv=p=0",
+                str(video),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )
+
+
+@requires_libass
+def test_puts_my_video_after_the_quote_with_a_crossfade(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path))
+        job = finish_edit(client, source, own_video=mine)
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+        restored = client.get("/api/editor").json()
+    assert (job["own_video"], job["own_place"], job["crossfade"]) == (mine, "end", True)
+    assert restored["own_video"] == mine
+    assert frame_size(reel) == (1080, 1920)
+    assert length_of(reel) == pytest.approx(2 + 2 - 0.25, abs=0.15)
+    assert studio.transcriber.calls == ["auto", "en"]
+
+
+@requires_libass
+def test_puts_my_video_first_without_a_crossfade(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path, seconds=1))
+        job = finish_edit(client, source, own_video=mine, own_place="start", crossfade="false")
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+    assert length_of(reel) == pytest.approx(3, abs=0.15)
+
+
+@requires_libass
+def test_both_parts_sound_equally_loud(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path, seconds=2, volume=0.05))
+        job = finish_edit(client, source, own_video=mine, crossfade="false")
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+    sound = read_sound(reel)[0]
+    half = len(sound) // 2
+    quote, mine_part = (
+        sound[int(half * 0.2) : int(half * 0.8)],
+        sound[int(half * 1.2) : int(half * 1.8)],
+    )
+    loudness = [20 * np.log10(np.sqrt(np.mean(part**2))) for part in (quote, mine_part)]
+    assert abs(loudness[0] - loudness[1]) < 3
+
+
+@requires_libass
+def test_moving_my_video_repeats_nothing_else(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path))
+        finish_edit(client, source, own_video=mine, clean="true")
+        before = (studio.detector.frames, studio.inpainter.calls)
+        finish_edit(client, source, own_video=mine, clean="true", own_place="start")
+        finish_edit(client, source, own_video=mine, clean="true", crossfade="false")
+    assert studio.transcriber.calls == ["auto", "en"]
+    assert (studio.detector.frames, studio.inpainter.calls) == before
+
+
+@requires_libass
+def test_trims_my_video_to_the_chosen_piece(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path, seconds=3))
+        job = finish_edit(client, source, own_video=mine, own_start="0.5", own_end="2")
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+        again = finish_edit(client, source, own_video=mine, own_start="0.5", own_end="2.5")
+    assert (job["own_start"], job["own_end"]) == (0.5, 2)
+    assert length_of(reel) == pytest.approx(2 + 1.5 - 0.25, abs=0.15)
+    assert again["own_end"] == 2.5
+    assert studio.transcriber.calls == ["auto", "en", "en"]
+
+
+def test_refuses_a_wrong_piece_of_my_video(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path))
+        response = post_edit(client, source, own_video=mine, own_start="2", own_end="1")
+    assert response.status_code == 422
+
+
+def test_refuses_an_unknown_own_video(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = post_edit(client, source, own_video="nope")
+    assert response.status_code == 404
+
+
+def test_the_project_keeps_my_video(tmp_path: Path) -> None:
+    project = EditorProject(tmp_path)
+    project.add("source1", "edit1", "mine1")
+    assert project.owns(tmp_path / "mine1.mp4")
+    assert not project.owns(tmp_path / "other.mp4")
+
+
 @requires_libass
 def test_another_piece_is_made_from_scratch(studio: Studio) -> None:
     with studio.open() as client:

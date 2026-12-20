@@ -10,6 +10,7 @@ interface Props {
   audio?: boolean
   children?: ReactNode
   framing?: boolean
+  context?: string
   adjust?: (value: RangeText, key: keyof RangeText) => RangeText
   onChange: (value: RangeText) => void
   onVideo?: (video: HTMLVideoElement) => void
@@ -22,6 +23,7 @@ export function RangePicker({
   audio = false,
   children,
   framing = false,
+  context,
   adjust = (value) => value,
   onChange,
   onVideo,
@@ -68,7 +70,7 @@ export function RangePicker({
             className="clip__player"
             controls={!framing}
             src={src}
-            aria-label={t('common.sourceVideo')}
+            aria-label={context ?? t('common.sourceVideo')}
             onLoadedMetadata={(event) => onVideo?.(event.currentTarget)}
           />
           {children}
@@ -80,6 +82,7 @@ export function RangePicker({
         <label className="field">
           <span>{t('range.start')}</span>
           <input
+            aria-label={context && `${t('range.start')} (${context})`}
             value={value.start}
             placeholder={t('range.startPlaceholder')}
             inputMode="decimal"
@@ -99,6 +102,7 @@ export function RangePicker({
         <label className="field">
           <span>{t('range.end')}</span>
           <input
+            aria-label={context && `${t('range.end')} (${context})`}
             value={value.end}
             placeholder={t('range.endPlaceholder')}
             inputMode="decimal"

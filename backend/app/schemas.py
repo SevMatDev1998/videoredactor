@@ -25,6 +25,7 @@ CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
 Frame = Literal["fit", "fill", "face", "manual"]
 HeadingPlace = Literal["top", "center"]
+OwnPlace = Literal["start", "end"]
 HeadingSize = Literal["small", "medium", "large"]
 HeadingColor = Literal["white", "yellow"]
 BrandPlace = Literal["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"]
@@ -117,6 +118,11 @@ class Job(BaseModel):
     words: list[Span] = []
     heard: list[tuple[float, float]] = []
     heading: Heading | None = None
+    own_video: str | None = None
+    own_place: OwnPlace = "end"
+    crossfade: bool = True
+    own_start: float | None = None
+    own_end: float | None = None
 
 
 class Brand(BaseModel):

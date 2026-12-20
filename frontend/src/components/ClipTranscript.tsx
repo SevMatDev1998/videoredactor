@@ -17,6 +17,7 @@ interface Props {
   onSnapChange: (snap: boolean) => void
   onPick: (key: 'start' | 'end', seconds: number) => void
   onSeek: (seconds: number) => void
+  context?: string
 }
 
 interface Picked {
@@ -35,6 +36,7 @@ export function ClipTranscript({
   onSnapChange,
   onPick,
   onSeek,
+  context,
 }: Props) {
   const { t } = useTranslation()
   const [picked, setPicked] = useState<Picked | null>(null)
@@ -94,6 +96,7 @@ export function ClipTranscript({
       <label className="checkbox">
         <input
           type="checkbox"
+          aria-label={context && `${t('speech.snap')} (${context})`}
           checked={snap}
           disabled={disabled}
           onChange={(event) => onSnapChange(event.target.checked)}
@@ -114,7 +117,7 @@ export function ClipTranscript({
       {shown.length > 0 && (
         <p
           className="clip-text__words"
-          aria-label={t('speech.label')}
+          aria-label={context ? `${t('speech.label')} (${context})` : t('speech.label')}
           onScroll={() => setPicked(null)}
         >
           {shown.map(({ word, index }) => {

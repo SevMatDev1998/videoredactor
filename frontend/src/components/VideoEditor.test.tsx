@@ -312,6 +312,7 @@ function serveSavedReel(
   brand: typeof savedBrand | null,
   branded = false,
   extra: Parameters<typeof makeJob>[0] = {},
+  more: Record<string, () => Response> = {},
 ) {
   vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10 }))
   const reel = edit({
@@ -331,6 +332,8 @@ function serveSavedReel(
   }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     void init
+    const later = more[url]
+    if (later) return later()
     const answer = answers[url]
     if (!answer) throw new Error(url)
     return answer.clone()
@@ -675,4 +678,89 @@ test('opens the saved title and sends none once it is cleared', async () => {
   expect(await findOpenedJob('edit2')).toBeInTheDocument()
   expect(sentTo('/api/edits')[0]?.has('heading')).toBe(false)
   expect(sentTo('/api/edits')[0]?.has('heading_layer')).toBe(false)
+})
+
+const mine = makeJob({
+  id: 'mine1',
+  kind: 'download',
+  download_mode: 'video',
+  status: 'done',
+  progress: 1,
+  title: 'my take',
+})
+
+test('adds my own video before the quote without a crossfade', async () => {
+  const user = userEvent.setup()
+  const state = { ready: false }
+  const sentTo = serveSavedReel(null, false, {}, {
+    '/api/sources': () => jsonResponse({ ...mine, status: 'queued' }, 202),
+    '/api/jobs/mine1': () => jsonResponse(state.ready ? mine : { ...mine, status: 'processing' }),
+  })
+  await screen.findByText('Me at the zoo')
+  expect(screen.getByText('Не добавлено')).toBeInTheDocument()
+  await user.upload(
+    screen.getByLabelText('Загрузить свое видео'),
+    new File(['video'], 'take.mp4', { type: 'video/mp4' }),
+  )
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Сделать видео' })).toBeDisabled())
+  state.ready = true
+  expect(await screen.findByText('my take')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Куда вставить'), 'start')
+  await user.click(screen.getByLabelText('Плавный переход между частями'))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const body = sentTo('/api/edits')[0]
+  expect(body?.get('own_video')).toBe('mine1')
+  expect(body?.get('own_place')).toBe('start')
+  expect(body?.get('crossfade')).toBe('false')
+  expect(sentTo('/api/sources')[0]?.get('video')).toHaveProperty('name', 'take.mp4')
+})
+
+test('opens the saved own video and leaves it out once removed', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(
+    null,
+    false,
+    { own_video: 'mine1', own_place: 'start' },
+    { '/api/jobs/mine1': () => jsonResponse(mine) },
+  )
+  expect(await screen.findByText('my take')).toBeInTheDocument()
+  expect(screen.getByLabelText('Куда вставить')).toHaveValue('start')
+  await user.click(screen.getByRole('button', { name: 'Убрать' }))
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  expect(sentTo('/api/edits')[0]?.has('own_video')).toBe(false)
+})
+
+test('trims my own video and adds up the length of the whole reel', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(
+    null,
+    false,
+    { own_video: 'mine1', clip_end: 58 },
+    {
+      '/api/jobs/mine1': () => jsonResponse(mine),
+      '/api/speech': () => jsonResponse(makeJob({ id: 'sp9', kind: 'speech', status: 'failed' }), 202),
+    },
+  )
+  const ownPlayer = await screen.findByLabelText('Мое видео')
+  Object.defineProperty(ownPlayer, 'duration', { value: 35, configurable: true })
+  fireEvent.loadedMetadata(ownPlayer)
+  expect(screen.getByText(/Итого: 92\.8 с\. Это больше 60 секунд/)).toBeInTheDocument()
+
+  await user.type(screen.getByLabelText('Начало (Мое видео)'), '3')
+  await user.type(screen.getByLabelText('Конец (Мое видео)'), '15')
+  expect(screen.getByText(/Итого: 69\.8 с/)).toBeInTheDocument()
+  const quoteEnd = screen.getByRole('textbox', { name: 'Конец' })
+  await user.clear(quoteEnd)
+  await user.type(quoteEnd, '30')
+  expect(screen.getByText('Итого: 41.8 с')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const body = sentTo('/api/edits')[0]
+  expect(body?.get('own_start')).toBe('3')
+  expect(body?.get('own_end')).toBe('15')
 })

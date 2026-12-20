@@ -38,6 +38,7 @@ from app.schemas import (
     InstagramPost,
     Job,
     Language,
+    OwnPlace,
     PublishTarget,
     Rect,
     Region,
@@ -73,6 +74,7 @@ REEL_ERASED_MESSAGE = "Этот ролик удален, потому что н�
 MusicVolume = Annotated[float, Form(ge=0, le=1)]
 Zoom = Annotated[float, Form(ge=1, le=2)]
 CROP_MESSAGE = "Выбери область кадра внутри видео"
+OWN_VIDEO_MESSAGE = "Свое видео не загрузилось, выбери файл еще раз"
 HEADING_MESSAGE = "Проверь заголовок: текст до 120 знаков и время больше нуля"
 
 UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
@@ -382,10 +384,22 @@ def build_router(
         crop: Annotated[str | None, Form()] = None,
         heading: Annotated[str | None, Form()] = None,
         heading_layer: Annotated[UploadFile | None, File()] = None,
+        own_video: Annotated[str | None, Form()] = None,
+        own_place: Annotated[OwnPlace, Form()] = "end",
+        crossfade: Annotated[bool, Form()] = True,
+        own_start: Annotated[float | None, Form()] = None,
+        own_end: Annotated[float | None, Form()] = None,
     ) -> Job:
         text_reader = enabled_reader(reader)
         area = crop_area(crop) if frame == "manual" else None
         titled = read_heading(heading, heading_layer)
+        if own_video:
+            check_own_video(own_video)
+            own_problem = (
+                clip_range_error(own_start or 0.0, own_end) if own_end is not None else None
+            )
+            if own_problem:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, own_problem)
         if problem := clip_range_error(start, end):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
         script = text.strip()
@@ -426,6 +440,11 @@ def build_router(
             zoom=zoom,
             crop=area,
             heading=titled,
+            own_video=own_video or None,
+            own_place=own_place,
+            crossfade=crossfade,
+            own_start=own_start if own_video else None,
+            own_end=own_end if own_video else None,
         )
         if music and track:
             await music.seek(0)
@@ -435,9 +454,16 @@ def build_router(
             layer.replace(brand_path(settings.work_dir, job))
         if written:
             written.replace(heading_path(settings.work_dir, job))
-        project.add(source_job, job.id)
+        project.add(source_job, job.id, *([own_video] if own_video else []))
         worker.submit(job.id, media, music=track)
         return job
+
+    def check_own_video(own_video: str) -> None:
+        own = find_job(own_video)
+        if own.kind != "download" or own.download_mode != "video":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OWN_VIDEO_MESSAGE)
+        if not worker.output_path(own).exists():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OWN_VIDEO_MESSAGE)
 
     def read_heading(heading: str | None, layer: UploadFile | None) -> Heading | None:
         if not heading:
