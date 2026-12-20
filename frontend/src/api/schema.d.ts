@@ -879,7 +879,7 @@ export interface components {
              * @default top
              * @enum {string}
              */
-            place: "top" | "center";
+            place: "bar" | "top" | "center";
             /**
              * Size
              * @default medium
@@ -899,6 +899,19 @@ export interface components {
             box: boolean;
             /** Seconds */
             seconds?: number | null;
+            /**
+             * Band
+             * @default 0
+             */
+            band: number;
+            /**
+             * Bar
+             * @default dark
+             * @enum {string}
+             */
+            bar: "dark" | "blur";
+            /** Offset */
+            offset?: number | null;
         };
         /** InstagramAccount */
         InstagramAccount: {

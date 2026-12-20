@@ -12,7 +12,7 @@ from scipy import ndimage
 from app.cleanup import Box, CleanupError, TextDetector, extract_frames
 from app.inpaint import probe_video
 from app.reels import BACKGROUND_FILTER, FPS, HEIGHT, WIDTH
-from app.schemas import Frame, Rect
+from app.schemas import BarStyle, Frame, Rect
 
 if TYPE_CHECKING:
     import cv2
@@ -21,7 +21,6 @@ FaceDetector = TextDetector
 Point = tuple[float, float]
 Gray = npt.NDArray[np.float32]
 
-ASPECT = WIDTH / HEIGHT
 ANALYSIS_WIDTH = 640
 CONTENT_FPS = 1
 CONTENT_FRAMES = 12
@@ -39,6 +38,8 @@ DEADZONE = 0.15
 SMOOTH_SECONDS = 0.5
 FACE_DROP = 0.12
 WHOLE = Rect(x=0, y=0, w=1, h=1)
+BAR_COLOR = "0x111114"
+CAMERA = "crop@camera"
 NO_FACE_MODEL_MESSAGE = "Поиск лиц не настроен на сервере"
 
 
@@ -111,20 +112,24 @@ def _placed(width: int, height: int, w: int, h: int, center: Point, bounds: Rect
     return Window(w, h, x, y)
 
 
-def crop_window(width: int, height: int, content: Rect, zoom: float, center: Point) -> Window:
+def crop_window(
+    width: int, height: int, content: Rect, zoom: float, center: Point, area: int = HEIGHT
+) -> Window:
+    aspect = WIDTH / area
     room_w, room_h = content.w * width, content.h * height
-    if room_w / room_h > ASPECT:
-        w, h = room_h * ASPECT, room_h
+    if room_w / room_h > aspect:
+        w, h = room_h * aspect, room_h
     else:
-        w, h = room_w, room_w / ASPECT
+        w, h = room_w, room_w / aspect
     w, h = min(_even(w / zoom), width), min(_even(h / zoom), height)
     return _placed(width, height, w, h, center, content)
 
 
-def manual_window(width: int, height: int, box: Rect) -> Window:
-    w, h = box.w * width, box.w * width / ASPECT
+def manual_window(width: int, height: int, box: Rect, area: int = HEIGHT) -> Window:
+    aspect = WIDTH / area
+    w, h = box.w * width, box.w * width / aspect
     if h > height:
-        w, h = height * ASPECT, height
+        w, h = height * aspect, height
     w, h = min(_even(w), width), min(_even(h), height)
     center = (box.x + box.w / 2, box.y + box.h / 2)
     return _placed(width, height, w, h, center, WHOLE)
@@ -182,28 +187,40 @@ def crop_commands(windows: list[Window], fps: int = FPS) -> str:
     last: tuple[int, int] | None = None
     for index, window in enumerate(windows):
         if (window.x, window.y) != last:
-            lines.append(f"{index / fps:.3f} crop x {window.x}, crop y {window.y};\n")
+            lines.append(f"{index / fps:.3f} {CAMERA} x {window.x}, {CAMERA} y {window.y};\n")
             last = window.x, window.y
     return "".join(lines)
 
 
-def fit_picture(zoom: float) -> str:
-    if zoom <= 1:
+def fit_picture(zoom: float, area: int = HEIGHT) -> str:
+    if zoom <= 1 and area == HEIGHT:
         return BACKGROUND_FILTER
     return (
-        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
-        f"crop={WIDTH}:{HEIGHT},gblur=sigma=40,eq=brightness=-0.25[bg];"
-        f"[0:v]scale={round(WIDTH * zoom)}:{round(HEIGHT * zoom)}"
+        f"[0:v]scale={WIDTH}:{area}:force_original_aspect_ratio=increase,"
+        f"crop={WIDTH}:{area},gblur=sigma=40,eq=brightness=-0.25[bg];"
+        f"[0:v]scale={round(WIDTH * zoom)}:{round(area * zoom)}"
         ":force_original_aspect_ratio=decrease,"
-        f"crop='min(iw,{WIDTH})':'min(ih,{HEIGHT})'[fg];"
+        f"crop='min(iw,{WIDTH})':'min(ih,{area})'[fg];"
         "[bg][fg]overlay=(W-w)/2:(H-h)/2"
     )
 
 
-def crop_picture(window: Window, moves: str = "") -> str:
+def crop_picture(window: Window, moves: str = "", area: int = HEIGHT) -> str:
     return (
-        f"[0:v]{moves}crop={window.w}:{window.h}:{window.x}:{window.y},"
-        f"scale={WIDTH}:{HEIGHT}:flags=lanczos,setsar=1"
+        f"[0:v]{moves}{CAMERA}={window.w}:{window.h}:{window.x}:{window.y},"
+        f"scale={WIDTH}:{area}:flags=lanczos,setsar=1"
+    )
+
+
+def under_bar(picture: str, band: int, style: BarStyle) -> str:
+    if band <= 0:
+        return picture
+    if style == "dark":
+        return f"{picture},pad={WIDTH}:{HEIGHT}:0:{band}:color={BAR_COLOR}"
+    return (
+        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+        f"crop={WIDTH}:{HEIGHT},gblur=sigma=40,eq=brightness=-0.25[barbg];"
+        f"{picture}[area];[barbg][area]overlay=0:{band}"
     )
 
 
@@ -211,22 +228,24 @@ def _middle(box: Rect) -> Point:
     return box.x + box.w / 2, box.y + box.h / 2
 
 
-def picture(shot: Shot, frame: Frame, zoom: float, crop: Rect | None, moves: Path) -> str:
+def picture(
+    shot: Shot, frame: Frame, zoom: float, crop: Rect | None, moves: Path, area: int = HEIGHT
+) -> str:
     if frame == "fit":
-        return fit_picture(zoom)
+        return fit_picture(zoom, area)
     if frame == "manual" and crop:
-        return crop_picture(manual_window(shot.width, shot.height, crop))
+        return crop_picture(manual_window(shot.width, shot.height, crop, area), area=area)
     middle = _middle(shot.content)
-    still = crop_window(shot.width, shot.height, shot.content, zoom, middle)
+    still = crop_window(shot.width, shot.height, shot.content, zoom, middle, area)
     if frame != "face" or not shot.faces:
-        return crop_picture(still)
+        return crop_picture(still, area=area)
     room = (still.w / shot.width, still.h / shot.height)
     lifted = [(face[0], face[1] + FACE_DROP * room[1]) if face else None for face in shot.faces]
     frames = math.ceil(len(shot.faces) * FPS / FACE_FPS) + FPS
     path = camera_path(lifted, room, middle, frames)
-    windows = [crop_window(shot.width, shot.height, shot.content, zoom, at) for at in path]
+    windows = [crop_window(shot.width, shot.height, shot.content, zoom, at, area) for at in path]
     moves.write_text(crop_commands(windows), encoding="utf-8")
-    return crop_picture(windows[0], f"sendcmd=f={moves.name},")
+    return crop_picture(windows[0], f"sendcmd=f={moves.name},", area)
 
 
 def _gray(frame: Path) -> Gray:

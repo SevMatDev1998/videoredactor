@@ -1894,6 +1894,7 @@
           "place": {
             "type": "string",
             "enum": [
+              "bar",
               "top",
               "center"
             ],
@@ -1935,6 +1936,35 @@
               }
             ],
             "title": "Seconds"
+          },
+          "band": {
+            "type": "integer",
+            "maximum": 800.0,
+            "minimum": 0.0,
+            "title": "Band",
+            "default": 0
+          },
+          "bar": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "blur"
+            ],
+            "title": "Bar",
+            "default": "dark"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset"
           }
         },
         "type": "object",

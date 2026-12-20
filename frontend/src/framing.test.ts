@@ -74,3 +74,16 @@ test('knows where a fitted video starts on the reel', () => {
   expect(fitVideoTop(WIDE, 2)).toBeCloseTo(352.5)
   expect(fitVideoTop(TALL, 1)).toBe(0)
 })
+
+test('crops for the area under a title bar', () => {
+  const area = 1632
+  expect(sourceWidth('fill', 1, null, WIDE, area)).toBeCloseTo((1080 * 1080) / 1632)
+  const box = startBox(WIDE, area)
+  expect((box.w * WIDE.width) / (box.h * WIDE.height)).toBeCloseTo(1080 / 1632)
+  const smaller = resizeBox(box, WIDE, 0.3, area)
+  expect((smaller.w * WIDE.width) / (smaller.h * WIDE.height)).toBeCloseTo(1080 / 1632)
+})
+
+test('a sharper download keeps the wider crop of the title bar above 1080 px', () => {
+  expect(sourceWidth('fill', 1, null, sharperSize(WIDE, 2160), 1632)).toBeCloseTo(1429.4, 0)
+})

@@ -18,6 +18,7 @@ from app.framing import (
     look,
     manual_window,
     picture,
+    under_bar,
 )
 from app.reels import FPS
 from app.schemas import Rect
@@ -138,7 +139,9 @@ def test_camera_holds_the_last_face_through_a_gap() -> None:
 def test_crop_commands_move_the_crop_only_when_it_changes() -> None:
     windows = [Window(608, 1080, 100, 0)] * 2 + [Window(608, 1080, 102, 0)]
 
-    assert crop_commands(windows) == ("0.000 crop x 100, crop y 0;\n0.067 crop x 102, crop y 0;\n")
+    assert crop_commands(windows) == (
+        "0.000 crop@camera x 100, crop@camera y 0;\n0.067 crop@camera x 102, crop@camera y 0;\n"
+    )
 
 
 def wide_media(tmp_path: Path, seconds: int = 1) -> Path:
@@ -236,3 +239,103 @@ def test_face_picture_moves_the_crop(tmp_path: Path) -> None:
 
     assert f"sendcmd=f={moves.name}" in graph
     assert len(set(moves.read_text().splitlines())) > 1
+
+
+def test_crop_window_fits_the_area_under_a_title_bar() -> None:
+    assert crop_window(1920, 1080, WHOLE, 1.0, (0.5, 0.5), 1632) == Window(714, 1080, 603, 0)
+
+
+def test_manual_window_takes_the_shape_of_the_area() -> None:
+    window = manual_window(1920, 1080, Rect(x=0.3, y=0, w=0.3, h=1), 1632)
+
+    assert window.w / window.h == pytest.approx(1080 / 1632, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("frame", "zoom", "crop"),
+    [
+        ("fit", 1.0, None),
+        ("fit", 1.5, None),
+        ("fill", 1.0, None),
+        ("face", 1.2, None),
+        ("manual", 1.0, Rect(x=0.1, y=0, w=0.4, h=1)),
+    ],
+)
+def test_every_frame_fills_the_area_under_a_title_bar(
+    tmp_path: Path, frame: str, zoom: float, crop: Rect | None
+) -> None:
+    video = wide_media(tmp_path)
+    shot = Shot(width=320, height=180, content=WHOLE, faces=[(0.2, 0.5)] * 3 + [(0.8, 0.5)] * 3)
+    target = tmp_path / "out.mp4"
+
+    graph = picture(shot, frame, zoom, crop, tmp_path / "moves.txt", 1632)  # type: ignore[arg-type]
+    render_picture(video, graph, target)
+
+    assert frame_size(target) == (1080, 1632)
+
+
+def top_pixel(video: Path, y: int) -> tuple[int, ...]:
+    raw = subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-i", str(video), "-frames:v", "1"),
+            *("-f", "rawvideo", "-pix_fmt", "rgb24", "-"),
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    row = raw[y * 1080 * 3 : (y + 1) * 1080 * 3]
+    return tuple(row[540 * 3 : 540 * 3 + 3])
+
+
+@pytest.mark.parametrize("style", ["dark", "blur"])
+def test_the_title_bar_keeps_the_picture_below_it(tmp_path: Path, style: str) -> None:
+    video = wide_media(tmp_path)
+    shot = Shot(width=320, height=180, content=WHOLE)
+    target = tmp_path / "out.mp4"
+
+    graph = under_bar(picture(shot, "fill", 1.0, None, tmp_path / "m.txt", 1632), 288, style)  # type: ignore[arg-type]
+    render_picture(video, graph, target)
+
+    assert frame_size(target) == (1080, 1920)
+    band = top_pixel(target, 100)
+    if style == "dark":
+        assert max(band) < 40
+    else:
+        assert max(band) > 0
+
+
+def frame_at(video: Path, seconds: float) -> bytes:
+    return subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-ss", str(seconds), "-i", str(video)),
+            *(
+                "-frames:v",
+                "1",
+                "-vf",
+                "crop=1080:1632:0:288",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ),
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+def test_a_blurred_bar_moves_the_camera_like_a_dark_one(tmp_path: Path) -> None:
+    video = wide_media(tmp_path, seconds=3)
+    shot = Shot(width=320, height=180, content=WHOLE, faces=[(0.2, 0.5)] * 5 + [(0.85, 0.5)] * 10)
+    outputs = []
+    for style in ("dark", "blur"):
+        target = tmp_path / f"{style}.mp4"
+        moves = tmp_path / f"{style}.txt"
+        render_picture(
+            video, under_bar(picture(shot, "face", 1.0, None, moves, 1632), 288, style), target
+        )  # type: ignore[arg-type]
+        outputs.append(target)
+
+    dark, blur = (np.frombuffer(frame_at(path, 2.5), np.uint8).astype(int) for path in outputs)
+    assert np.abs(dark - blur).mean() < 3

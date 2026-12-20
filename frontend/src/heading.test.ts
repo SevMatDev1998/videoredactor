@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { HEADING_SIZES, SUBTITLES_TOP, layoutHeading, wrapHeading } from './heading'
+import { HEADING_SIZES, SUBTITLES_TOP, headingBand, layoutHeading, wrapHeading } from './heading'
 
 const measure = (line: string, size: number) => [...line].length * size * 0.5
 
@@ -66,4 +66,23 @@ test('falls back to the space above the subtitles when the band is too thin', ()
   const { top, height } = layoutHeading(2, HEADING_SIZES.large, 'center', 420, 500)
   expect(top).toBeGreaterThanOrEqual(460)
   expect(top + height).toBeLessThanOrEqual(SUBTITLES_TOP)
+})
+
+test('reserves a bar of 15% for a one line title and grows it for two big lines', () => {
+  expect(headingBand({ lines: 1, size: HEADING_SIZES.medium })).toBe(288)
+  expect(headingBand({ lines: 2, size: HEADING_SIZES.large })).toBeGreaterThan(288)
+})
+
+test('centers the title inside its bar', () => {
+  const { top, height } = layoutHeading(1, HEADING_SIZES.medium, 'bar', 420)
+  expect(top + height / 2).toBeCloseTo(144)
+})
+
+test('the height slider moves the title between the logo and the subtitles', () => {
+  const high = layoutHeading(1, 80, 'top', 420, null, 0)
+  const low = layoutHeading(1, 80, 'top', 420, null, 1)
+  const middle = layoutHeading(1, 80, 'center', 420, null, 0.5)
+  expect(high.top).toBe(460)
+  expect(low.top + low.height).toBe(SUBTITLES_TOP)
+  expect(middle.top).toBeCloseTo((460 + SUBTITLES_TOP - middle.height) / 2)
 })

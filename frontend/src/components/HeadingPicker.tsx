@@ -4,7 +4,9 @@ import type { Heading } from '../api/client'
 import { loadBrandFont, paintBrand, type BrandLook } from '../brand'
 import { loadHeadingFont, paintHeading, type HeadingRoom } from '../heading'
 
-const PLACES: Heading['place'][] = ['top', 'center']
+const PLACES: Heading['place'][] = ['bar', 'top', 'center']
+const BARS: Heading['bar'][] = ['dark', 'blur']
+const FULL_HEIGHT = 1920
 const SIZES: Heading['size'][] = ['small', 'medium', 'large']
 const COLORS: Heading['color'][] = ['white', 'yellow']
 const FIRST_SECONDS = 3
@@ -20,16 +22,27 @@ interface Props {
   room: HeadingRoom
   brand: BrandLayer | null
   fit: boolean
+  band: number
   videoSrc: string
   disabled: boolean
   onChange: (change: Partial<Heading>) => void
 }
 
-export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onChange }: Props) {
+export function HeadingPicker({
+  look,
+  room,
+  brand,
+  fit,
+  band,
+  videoSrc,
+  disabled,
+  onChange,
+}: Props) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const brandCanvas = useRef<HTMLCanvasElement>(null)
   const filled = Boolean(look.text.trim())
+  const height = look.offset ?? (look.place === 'top' ? 0 : 0.5)
   const [secondsText, setSecondsText] = useState(String(look.seconds ?? FIRST_SECONDS))
 
   useEffect(() => {
@@ -49,14 +62,14 @@ export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onCh
     let cancelled = false
     const paint = () => {
       if (!cancelled && brandCanvas.current) {
-        paintBrand(brandCanvas.current, brand.look, brand.logo)
+        paintBrand(brandCanvas.current, brand.look, brand.logo, band)
       }
     }
     loadBrandFont(brand.look.name).then(paint, paint)
     return () => {
       cancelled = true
     }
-  }, [filled, brand])
+  }, [filled, brand, band])
 
   return (
     <div className="brand">
@@ -80,7 +93,9 @@ export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onCh
               <select
                 value={look.place}
                 disabled={disabled}
-                onChange={(event) => onChange({ place: event.target.value as Heading['place'] })}
+                onChange={(event) =>
+                  onChange({ place: event.target.value as Heading['place'], offset: null })
+                }
               >
                 {PLACES.map((place) => (
                   <option key={place} value={place}>
@@ -126,6 +141,36 @@ export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onCh
               />
               {t('heading.box')}
             </label>
+            {look.place === 'bar' ? (
+              <label className="field">
+                <span>{t('heading.barStyle')}</span>
+                <select
+                  value={look.bar}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ bar: event.target.value as Heading['bar'] })}
+                >
+                  {BARS.map((bar) => (
+                    <option key={bar} value={bar}>
+                      {t(`heading.bars.${bar}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="field brand__slider">
+                <span>{t('heading.height', { percent: Math.round(height * 100) })}</span>
+                <input
+                  type="range"
+                  aria-label={t('heading.heightInput')}
+                  min={0}
+                  max={100}
+                  value={Math.round(height * 100)}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ offset: Number(event.target.value) / 100 })}
+                />
+              </label>
+            )}
+            {look.place !== 'bar' && (
             <label className="field">
               <span>{t('heading.time')}</span>
               <select
@@ -140,7 +185,8 @@ export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onCh
                 <option value="first">{t('heading.first')}</option>
               </select>
             </label>
-            {look.seconds && (
+            )}
+            {look.place !== 'bar' && look.seconds && (
               <label className="field">
                 <span>{t('heading.seconds')}</span>
                 <input
@@ -162,8 +208,22 @@ export function HeadingPicker({ look, room, brand, fit, videoSrc, disabled, onCh
       </div>
       {filled && (
         <div className="brand__preview" role="img" aria-label={t('heading.preview')}>
+          {band > 0 && look.bar === 'blur' && (
+            <video
+              className="brand__video--cover brand__video--blur"
+              src={videoSrc}
+              muted
+              playsInline
+              preload="metadata"
+            />
+          )}
           <video
             className={fit ? undefined : 'brand__video--cover'}
+            style={
+              band > 0
+                ? { top: `${(band / FULL_HEIGHT) * 100}%`, height: `${100 - (band / FULL_HEIGHT) * 100}%` }
+                : undefined
+            }
             src={videoSrc}
             muted
             playsInline

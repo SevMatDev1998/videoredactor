@@ -15,6 +15,7 @@ interface Props {
   video: HTMLVideoElement
   size: Size
   box: Rect
+  area: number
   disabled: boolean
   onChange: (box: Rect) => void
 }
@@ -26,7 +27,7 @@ interface Grab {
   resize: boolean
 }
 
-export function CropBox({ video, size, box, disabled, onChange }: Props) {
+export function CropBox({ video, size, box, area, disabled, onChange }: Props) {
   const { t } = useTranslation()
   const [, refresh] = useReducer((count: number) => count + 1, 0)
   const grab = useRef<Grab | null>(null)
@@ -61,7 +62,7 @@ export function CropBox({ video, size, box, disabled, onChange }: Props) {
     const dx = (event.clientX - held.x) / width
     const dy = (event.clientY - held.y) / height
     onChange(
-      held.resize ? resizeBox(held.box, size, held.box.w + 2 * dx) : moveBox(held.box, dx, dy),
+      held.resize ? resizeBox(held.box, size, held.box.w + 2 * dx, area) : moveBox(held.box, dx, dy),
     )
   }
 

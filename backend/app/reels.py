@@ -64,10 +64,11 @@ BACKGROUND_FILTER = (
 )
 
 
-FILL_PICTURE = (
-    f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
-    f"crop={WIDTH}:{HEIGHT},setsar=1"
-)
+def fill_picture(area: int = HEIGHT) -> str:
+    return (
+        f"[0:v]scale={WIDTH}:{area}:force_original_aspect_ratio=increase,"
+        f"crop={WIDTH}:{area},setsar=1"
+    )
 
 
 class RenderError(Exception):

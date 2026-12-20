@@ -15,7 +15,12 @@ type Size = Pick<ImageBitmap, 'width' | 'height'>
 
 const nameFont = (size: number) => `600 ${size}px ${FONT}`
 
-export function layoutBrand(look: BrandLook, logo: Size | null, widthPerPixel: number) {
+export function layoutBrand(
+  look: BrandLook,
+  logo: Size | null,
+  widthPerPixel: number,
+  shift = 0,
+) {
   const box = look.size * WIDTH
   const scale = logo ? Math.min(box / logo.width, box / logo.height) : 0
   const logoWidth = (logo?.width ?? 0) * scale
@@ -25,7 +30,7 @@ export function layoutBrand(look: BrandLook, logo: Size | null, widthPerPixel: n
   const gap = logo && fontSize ? GAP : 0
   const width = Math.max(logoWidth, widthPerPixel * fontSize)
   const height = logoHeight + gap + fontSize
-  const top = look.place.startsWith('top') ? TOP : HEIGHT - BOTTOM - height
+  const top = look.place.startsWith('top') ? TOP + shift : HEIGHT - BOTTOM - height
   const center = look.place.endsWith('left')
     ? SIDE + width / 2
     : look.place.endsWith('right')
@@ -37,13 +42,13 @@ export function layoutBrand(look: BrandLook, logo: Size | null, widthPerPixel: n
   }
 }
 
-export function brandBottom(look: BrandLook, logo: Size | null): number | null {
+export function brandBottom(look: BrandLook, logo: Size | null, shift = 0): number | null {
   if (!look.place.startsWith('top')) return null
   const name = look.name.trim()
   const context = name ? document.createElement('canvas').getContext('2d') : null
   if (context) context.font = nameFont(100)
   const perPixel = context ? context.measureText(name).width / 100 : 0
-  const layout = layoutBrand(look, logo, perPixel)
+  const layout = layoutBrand(look, logo, perPixel, shift)
   return layout.name.fontSize
     ? layout.name.y + layout.name.fontSize / 2
     : layout.logo.y + layout.logo.height
@@ -57,6 +62,7 @@ export function paintBrand(
   canvas: HTMLCanvasElement,
   look: BrandLook,
   logo: ImageBitmap | null,
+  shift = 0,
 ): void {
   canvas.width = WIDTH
   canvas.height = HEIGHT
@@ -64,7 +70,7 @@ export function paintBrand(
   if (!context) return
   const name = look.name.trim()
   context.font = nameFont(100)
-  const layout = layoutBrand(look, logo, context.measureText(name).width / 100)
+  const layout = layoutBrand(look, logo, context.measureText(name).width / 100, shift)
   context.globalAlpha = look.opacity
   context.imageSmoothingQuality = 'high'
   context.shadowColor = 'rgba(0, 0, 0, 0.45)'
@@ -82,10 +88,14 @@ export function paintBrand(
   }
 }
 
-export async function renderBrand(look: BrandLook, logo: ImageBitmap | null): Promise<File> {
+export async function renderBrand(
+  look: BrandLook,
+  logo: ImageBitmap | null,
+  shift = 0,
+): Promise<File> {
   await loadBrandFont(look.name)
   const canvas = document.createElement('canvas')
-  paintBrand(canvas, look, logo)
+  paintBrand(canvas, look, logo, shift)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('canvas.toBlob failed')
   return new File([blob], 'brand.png', { type: 'image/png' })

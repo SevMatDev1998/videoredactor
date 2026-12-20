@@ -998,6 +998,10 @@ progress::-moz-progress-bar {
   object-fit: cover;
 }
 
+.brand__preview > .brand__video--blur {
+  filter: blur(8px) brightness(0.75);
+}
+
 
 .stats {
   display: flex;

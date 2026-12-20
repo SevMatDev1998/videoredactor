@@ -24,18 +24,27 @@ from app.diarization import Diarizer, assign_speakers
 from app.dubbing import Line, dub, narrate
 from app.editor import Drafts, Speech
 from app.erase import erase_video
-from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
+from app.framing import (
+    NO_FACE_MODEL_MESSAGE,
+    FaceDetector,
+    Shot,
+    fit_picture,
+    look,
+    picture,
+    under_bar,
+)
 from app.inpaint import Inpainter, probe_video
 from app.listening import Heard, gaps, heard
 from app.reels import (
     CROSSFADE_SECONDS,
-    FILL_PICTURE,
+    HEIGHT,
     Layer,
     Music,
     Overlay,
     RenderError,
     build_captions,
     cut_video,
+    fill_picture,
     join_parts,
     layers_of,
     render_clip,
@@ -43,6 +52,7 @@ from app.reels import (
     render_reel,
 )
 from app.schemas import (
+    BarStyle,
     CleanMode,
     DownloadMode,
     Frame,
@@ -133,6 +143,12 @@ def shifted(segments: list[TranscribedSegment], seconds: float) -> list[Transcri
         )
         for segment in segments
     ]
+
+
+def _bar(job: Job) -> tuple[int, BarStyle]:
+    if job.heading is None or job.heading.place != "bar":
+        return 0, "dark"
+    return job.heading.band, job.heading.bar
 
 
 class JobTable(Protocol):
@@ -674,7 +690,8 @@ class JobRunner:
     def _heading(self, job: Job) -> Layer | None:
         if job.heading is None:
             return None
-        return Layer(heading_path(self._work_dir, job), job.heading.seconds)
+        seconds = None if job.heading.place == "bar" else job.heading.seconds
+        return Layer(heading_path(self._work_dir, job), seconds)
 
     def _layers(self, job: Job) -> list[Layer]:
         return layers_of(
@@ -727,7 +744,8 @@ class JobRunner:
         own = self._store.get(job.own_video or "")
         if own is None:
             raise ValueError(OWN_VIDEO_MISSING_MESSAGE)
-        ready = drafts.path(".mp4", "own", own.id, job.own_start, job.own_end)
+        band, style = _bar(job)
+        ready = drafts.path(".mp4", "own", own.id, job.own_start, job.own_end, band, style)
         heard = ready.with_suffix(".json")
         if not (ready.is_file() and heard.is_file()):
             made = self._work_dir / f"{job.id}.own.mp4"
@@ -737,7 +755,12 @@ class JobRunner:
                 start = job.own_start or 0.0
                 end = job.own_end or probe_duration(source)
                 render_part(
-                    source, end - start, FILL_PICTURE, made, self._render_ffmpeg, start=start
+                    source,
+                    end - start,
+                    under_bar(fill_picture(HEIGHT - band), band, style),
+                    made,
+                    self._render_ffmpeg,
+                    start=start,
                 )
                 extract_audio(made, sound)
                 transcript = self._transcriber.transcribe(
@@ -827,13 +850,15 @@ class JobRunner:
         return None
 
     def _picture(self, job: Job, video: Path, drafts: Drafts, moves: Path) -> str:
+        band, style = _bar(job)
+        area = HEIGHT - band
         if job.frame == "fit":
-            return fit_picture(job.zoom)
+            return under_bar(fit_picture(job.zoom, area), band, style)
         faces = job.frame == "face"
         if faces and self._face_detector is None:
             raise CleanupError(NO_FACE_MODEL_MESSAGE)
         shot = self._shot(job, video, drafts, faces)
-        return picture(shot, job.frame, job.zoom, job.crop, moves)
+        return under_bar(picture(shot, job.frame, job.zoom, job.crop, moves, area), band, style)
 
     def _shot(self, job: Job, video: Path, drafts: Drafts, faces: bool) -> Shot:
         width, height, _, _ = probe_video(video)

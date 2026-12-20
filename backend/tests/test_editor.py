@@ -406,8 +406,9 @@ def test_shows_the_heading_only_for_its_first_seconds(studio: Studio, tmp_path: 
         reel.write_bytes(client.get(f"/api/jobs/{job['id']}/video").content)
         restored = client.get("/api/editor").json()
     assert job["status"] == "done", job["error"]
-    assert job["heading"] == HEADING
-    assert restored["heading"] == HEADING
+    stored = {**HEADING, "band": 0, "bar": "dark", "offset": None}
+    assert job["heading"] == stored
+    assert restored["heading"] == stored
     early, late = pixel(reel, 0.3, 540, 300), pixel(reel, 1.6, 540, 300)
     assert early[0] > 180 and early[1] < 80
     assert not (late[0] > 180 and late[1] < 80)
@@ -586,6 +587,71 @@ def test_refuses_a_wrong_piece_of_my_video(studio: Studio, tmp_path: Path) -> No
         mine = upload_own(client, own_video(tmp_path))
         response = post_edit(client, source, own_video=mine, own_start="2", own_end="1")
     assert response.status_code == 422
+
+
+BAR = {**HEADING, "place": "bar", "band": 288, "bar": "dark", "seconds": None}
+
+
+def clear_layer() -> bytes:
+    kept = io.BytesIO()
+    Image.new("RGBA", (1080, 1920), (0, 0, 0, 0)).save(kept, "PNG")
+    return kept.getvalue()
+
+
+def post_bar(
+    client: TestClient, source: str, heading: dict[str, Any], **extra: str
+) -> dict[str, Any]:
+    response = client.post(
+        "/api/edits",
+        data={
+            "source_job": source,
+            "start": "0",
+            "end": "2",
+            "heading": json.dumps(heading),
+            **extra,
+        },
+        files={"heading_layer": ("heading.png", clear_layer(), "image/png")},
+    )
+    assert response.status_code == 202, response.text
+    job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    return job
+
+
+@requires_libass
+@pytest.mark.parametrize("frame", ["fit", "fill"])
+def test_a_title_bar_keeps_the_video_below_it(studio: Studio, tmp_path: Path, frame: str) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        job = post_bar(client, source, BAR, frame=frame)
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+    assert job["heading"]["place"] == "bar"
+    assert max(pixel(reel, 0.5, 540, 150)) < 40
+    assert max(pixel(reel, 0.5, 540, 290 + 300)) > 40
+
+
+@requires_libass
+def test_my_video_also_sits_below_the_title_bar(studio: Studio, tmp_path: Path) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        mine = upload_own(client, own_video(tmp_path))
+        job = post_bar(client, source, BAR, own_video=mine, crossfade="false")
+        reel = reel_of(client, job, tmp_path / "reel.mp4")
+    assert max(pixel(reel, 3, 540, 150)) < 40
+    assert max(pixel(reel, 3, 540, 900)) > 40
+
+
+@requires_libass
+def test_changing_the_title_bar_repeats_nothing_else(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        finish_edit(client, source, clean="true", frame="face")
+        before = (studio.detector.frames, studio.inpainter.calls, studio.faces.frames)
+        post_bar(client, source, BAR, clean="true", frame="face")
+        post_bar(client, source, {**BAR, "bar": "blur", "band": 340}, clean="true", frame="face")
+        post_bar(client, source, {**HEADING, "offset": 0.7}, clean="true", frame="face")
+    assert len(studio.transcriber.calls) == 1
+    assert (studio.detector.frames, studio.inpainter.calls, studio.faces.frames) == before
 
 
 def test_refuses_an_unknown_own_video(studio: Studio) -> None:

@@ -5,6 +5,7 @@ import { OUTPUT_WIDTH, ZOOM_LIMITS, sharperSize, sourceWidth, type Size } from '
 const FRAMES: Frame[] = ['fit', 'fill', 'face', 'manual']
 
 interface Props {
+  area: number
   frame: Frame
   zoom: number
   crop: Rect | null
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function FramePicker({
+  area,
   frame,
   zoom,
   crop,
@@ -28,7 +30,7 @@ export function FramePicker({
   const { t } = useTranslation()
   const manual = frame === 'manual'
   const sharper = size && frame !== 'fit' ? sharperSize(size, bestHeight) : size
-  const width = size && sharper ? sourceWidth(frame, zoom, crop, sharper) : null
+  const width = size && sharper ? sourceWidth(frame, zoom, crop, sharper, area) : null
   return (
     <>
       <label className="field">

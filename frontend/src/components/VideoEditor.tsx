@@ -23,8 +23,8 @@ import {
   type RangeText,
 } from '../format'
 import { brandBottom } from '../brand'
-import { fitVideoTop, startBox, type Size } from '../framing'
-import { renderHeading } from '../heading'
+import { OUTPUT_HEIGHT, fitVideoTop, resizeBox, startBox, type Size } from '../framing'
+import { bandOf, renderHeading } from '../heading'
 import { holdAt } from '../player'
 import { useBrand, type BrandEditor } from '../hooks/useBrand'
 import { useDraft, type Draft } from '../hooks/useDraft'
@@ -72,11 +72,14 @@ const CROSSFADE_SECONDS = 0.25
 const LONGEST_REEL = 60
 const NO_HEADING: Heading = {
   text: '',
-  place: 'top',
+  place: 'bar',
   size: 'medium',
   color: 'white',
   box: true,
   seconds: null,
+  band: 0,
+  bar: 'dark',
+  offset: null,
 }
 
 export function VideoEditor(props: Props) {
@@ -155,6 +158,8 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const end = range?.end
   const manual = frame === 'manual'
   const headingText = heading.text.trim()
+  const band = useMemo(() => (headingText ? bandOf(heading) : 0), [heading, headingText])
+  const area = OUTPUT_HEIGHT - band
   const logoImage = brand.logo?.image ?? null
   const brandLayer = useMemo(
     () => (branded ? { look: brand.look, logo: logoImage } : null),
@@ -162,10 +167,10 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   )
   const headingRoom = useMemo(
     () => ({
-      avoidBottom: brandLayer ? brandBottom(brandLayer.look, brandLayer.logo) : null,
-      videoTop: frame === 'fit' && size ? fitVideoTop(size, zoom) : null,
+      avoidBottom: brandLayer ? brandBottom(brandLayer.look, brandLayer.logo, band) : null,
+      videoTop: frame === 'fit' && size && !band ? fitVideoTop(size, zoom) : null,
     }),
-    [brandLayer, frame, size, zoom],
+    [brandLayer, frame, size, zoom, band],
   )
   const sentences = useSentenceRange(
     source?.id ?? null,
@@ -193,7 +198,11 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       : ownReady && ownLength !== null
         ? quoteLength + ownLength - (crossfade ? CROSSFADE_SECONDS : 0)
         : quoteLength
-  const box = manual ? (crop ?? (size ? startBox(size) : null)) : null
+  const box = !manual
+    ? null
+    : crop && size
+      ? resizeBox(crop, size, crop.w, area)
+      : (crop ?? (size ? startBox(size, area) : null))
 
   useEffect(() => {
     if (!player) return
@@ -253,7 +262,14 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
       frame,
       zoom: manual ? 1 : zoom,
       crop: box,
-      heading: headingText ? { ...heading, text: headingText } : null,
+      heading: headingText
+        ? {
+            ...heading,
+            text: headingText,
+            band,
+            seconds: heading.place === 'bar' ? null : heading.seconds,
+          }
+        : null,
       own_video: ownReady ? ownId : null,
       own_place: ownPlace,
       crossfade,
@@ -262,7 +278,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
     }
     void launch.launch(async () => {
       await brand.save()
-      const layer = branded ? await brand.render() : null
+      const layer = branded ? await brand.render(band) : null
       const headingLayer = options.heading
         ? await renderHeading(options.heading, headingRoom)
         : null
@@ -373,7 +389,14 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           adjust={sentences.adjust}
         >
           {box && player && size && (
-            <CropBox video={player} size={size} box={box} disabled={busy} onChange={setCrop} />
+            <CropBox
+              video={player}
+              size={size}
+              box={box}
+              area={area}
+              disabled={busy}
+              onChange={setCrop}
+            />
           )}
         </RangePicker>
         <ClipTranscript
@@ -439,6 +462,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
 
           <Step icon="camera" title={t('frame.step')} value={frameValue}>
             <FramePicker
+              area={area}
               frame={frame}
               zoom={zoom}
               crop={box}
@@ -452,6 +476,7 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
 
           <Step icon="text" title={t('heading.step')} value={headingText || t('heading.none')}>
             <HeadingPicker
+              band={band}
               look={heading}
               room={headingRoom}
               brand={brandLayer}

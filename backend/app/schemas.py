@@ -24,7 +24,8 @@ Track = Literal["voice", "music"]
 CleanMode = Literal["fast", "quality", "best"]
 TextReader = Literal["vision", "rapid"]
 Frame = Literal["fit", "fill", "face", "manual"]
-HeadingPlace = Literal["top", "center"]
+HeadingPlace = Literal["bar", "top", "center"]
+BarStyle = Literal["dark", "blur"]
 OwnPlace = Literal["start", "end"]
 HeadingSize = Literal["small", "medium", "large"]
 HeadingColor = Literal["white", "yellow"]
@@ -76,6 +77,9 @@ class Heading(BaseModel):
     color: HeadingColor = "white"
     box: bool = True
     seconds: Annotated[float, Field(gt=0)] | None = None
+    band: Annotated[int, Field(ge=0, le=800)] = 0
+    bar: BarStyle = "dark"
+    offset: Annotated[float, Field(ge=0, le=1)] | None = None
 
 
 class Job(BaseModel):

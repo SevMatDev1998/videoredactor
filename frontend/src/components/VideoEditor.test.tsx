@@ -16,6 +16,8 @@ vi.mock('../brand', () => ({
 const renderHeading = vi.fn(async () => new File(['title'], 'heading.png', { type: 'image/png' }))
 
 vi.mock('../heading', () => ({
+  bandOf: (look: { place: string; text: string }) =>
+    look.place === 'bar' && look.text.trim() ? 288 : 0,
   loadHeadingFont: async () => undefined,
   paintHeading: () => undefined,
   renderHeading: (...args: unknown[]) => renderHeading(...(args as [])),
@@ -635,6 +637,7 @@ test('puts a title on the reel under the logo for its first seconds', async () =
   await screen.findByText('Me at the zoo')
   expect(screen.getByText('Без заголовка')).toBeInTheDocument()
   await user.type(screen.getByLabelText('Текст заголовка'), '  The game of life 🎭 ')
+  expect(screen.getByLabelText('Где показать')).toHaveValue('bar')
   await user.selectOptions(screen.getByLabelText('Где показать'), 'center')
   await user.selectOptions(screen.getByLabelText('Цвет'), 'yellow')
   await user.selectOptions(screen.getByLabelText('Сколько показывать'), 'first')
@@ -652,6 +655,9 @@ test('puts a title on the reel under the logo for its first seconds', async () =
     color: 'yellow',
     box: true,
     seconds: 2.5,
+    band: 0,
+    bar: 'dark',
+    offset: null,
   }
   expect(JSON.parse(String(body?.get('heading')))).toEqual(heading)
   expect(body?.get('heading_layer')).toHaveProperty('name', 'heading.png')
@@ -667,6 +673,8 @@ test('opens the saved title and sends none once it is cleared', async () => {
     color: 'white',
     box: false,
     seconds: null,
+    band: 0,
+    bar: 'dark',
   }
   const sentTo = serveSavedReel(null, false, { heading: saved })
   expect(await screen.findByLabelText('Текст заголовка')).toHaveValue('Life')
@@ -763,4 +771,42 @@ test('trims my own video and adds up the length of the whole reel', async () => 
   const body = sentTo('/api/edits')[0]
   expect(body?.get('own_start')).toBe('3')
   expect(body?.get('own_end')).toBe('15')
+})
+
+test('a title bar by default pushes the brand down and crops for the area below it', async () => {
+  const user = userEvent.setup()
+  const render = vi.fn(async () => new File(['layer'], 'brand.png', { type: 'image/png' }))
+  const brandModule = await import('../brand')
+  vi.spyOn(brandModule, 'renderBrand').mockImplementation(render)
+  const sentTo = serveSavedReel(savedBrand, true)
+  await screen.findByText('Me at the zoo')
+  await user.type(screen.getByLabelText('Текст заголовка'), 'Let them')
+  await user.selectOptions(screen.getByLabelText('Фон полосы'), 'blur')
+  expect(screen.queryByLabelText('Высота заголовка')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Сколько показывать')).not.toBeInTheDocument()
+  const player = screen.getByLabelText('Исходное видео')
+  showWideVideo(player)
+  await user.selectOptions(screen.getByLabelText('Как поставить видео в кадр'), 'fill')
+  expect(screen.getByRole('status')).toHaveTextContent('остается 715 px')
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const heading = JSON.parse(String(sentTo('/api/edits')[0]?.get('heading')))
+  expect(heading).toMatchObject({ place: 'bar', band: 288, bar: 'blur', seconds: null })
+  expect(render).toHaveBeenCalledWith(expect.anything(), expect.anything(), 288)
+})
+
+test('the height slider moves a title laid over the video', async () => {
+  const user = userEvent.setup()
+  const sentTo = serveSavedReel(null)
+  await screen.findByText('Me at the zoo')
+  await user.type(screen.getByLabelText('Текст заголовка'), 'Let them')
+  await user.selectOptions(screen.getByLabelText('Где показать'), 'top')
+  expect(screen.getByLabelText('Высота заголовка')).toHaveValue('0')
+  fireEvent.change(screen.getByLabelText('Высота заголовка'), { target: { value: '30' } })
+  await user.click(screen.getByRole('button', { name: 'Сделать видео' }))
+
+  expect(await findOpenedJob('edit2')).toBeInTheDocument()
+  const heading = JSON.parse(String(sentTo('/api/edits')[0]?.get('heading')))
+  expect(heading).toMatchObject({ place: 'top', offset: 0.3, band: 0 })
 })

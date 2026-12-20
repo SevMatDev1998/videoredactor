@@ -77,7 +77,7 @@ export function useBrand() {
     change,
     chooseLogo,
     save,
-    render: () => renderBrand(look, logo?.image ?? null),
+    render: (shift = 0) => renderBrand(look, logo?.image ?? null, shift),
   }
 }
 

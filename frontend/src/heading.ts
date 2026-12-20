@@ -15,6 +15,9 @@ const MAX_WIDTH = WIDTH - 2 * SIDE - 2 * PADDING_X
 const FONT_STACK =
   "'Golos Text Variable', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif"
 
+const BAR_SHARE = 0.15
+const BAR_PADDING = 24
+
 export const SUBTITLES_TOP = 1040
 export const HEADING_SIZES: Record<Heading['size'], number> = { small: 64, medium: 80, large: 104 }
 export const HEADING_COLORS: Record<Heading['color'], string> = {
@@ -68,20 +71,33 @@ export function wrapHeading(
   return { lines: wrapAt(text.trim(), measure, SMALLEST).slice(0, MAX_LINES), size: SMALLEST }
 }
 
+const blockHeight = (lines: number, size: number) => lines * size * LINE_HEIGHT + 2 * PADDING_Y
+
+export function headingBand({ lines, size }: { lines: number; size: number }): number {
+  const needed = blockHeight(lines, size) + 2 * BAR_PADDING
+  return Math.ceil(Math.max(HEIGHT * BAR_SHARE, needed) / 2) * 2
+}
+
 export function layoutHeading(
   lineCount: number,
   size: number,
   place: Heading['place'],
   avoidBottom: number | null,
   videoTop: number | null = null,
+  offset: number | null = null,
 ) {
   const lineHeight = size * LINE_HEIGHT
-  const height = lineCount * lineHeight + 2 * PADDING_Y
+  const height = blockHeight(lineCount, size)
+  if (place === 'bar') {
+    const band = headingBand({ lines: lineCount, size })
+    return { top: (band - height) / 2, height, lineHeight }
+  }
   const ceiling = Math.max(TOP, (avoidBottom ?? 0) + GAP)
-  const band = videoTop === null ? null : videoTop - GAP
-  const floor = band !== null && band - ceiling >= height ? band : SUBTITLES_TOP
-  const wanted = place === 'top' ? ceiling : Math.max(ceiling, (ceiling + floor - height) / 2)
-  return { top: Math.min(wanted, floor - height), height, lineHeight }
+  const above = videoTop === null ? null : videoTop - GAP
+  const floor = above !== null && above - ceiling >= height ? above : SUBTITLES_TOP
+  const room = Math.max(0, floor - height - ceiling)
+  const share = offset ?? (place === 'top' ? 0 : 0.5)
+  return { top: Math.min(ceiling + share * room, floor - height), height, lineHeight }
 }
 
 export interface HeadingRoom {
@@ -89,22 +105,36 @@ export interface HeadingRoom {
   videoTop: number | null
 }
 
+const ROUGH_GLYPH = 0.56
+
+function measurer(context: CanvasRenderingContext2D | null): Measure {
+  return (line, size) => {
+    if (!context) return [...line].length * size * ROUGH_GLYPH
+    context.font = headingFont(size)
+    return context.measureText(line).width
+  }
+}
+
+export function bandOf(look: Heading): number {
+  if (look.place !== 'bar' || !look.text.trim()) return 0
+  const context = document.createElement('canvas').getContext('2d')
+  const { lines, size } = wrapHeading(look.text, measurer(context), HEADING_SIZES[look.size])
+  return headingBand({ lines: lines.length, size })
+}
+
 export function paintHeading(canvas: HTMLCanvasElement, look: Heading, room: HeadingRoom): void {
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const context = canvas.getContext('2d')
   if (!context) return
-  const measure = (line: string, size: number) => {
-    context.font = headingFont(size)
-    return context.measureText(line).width
-  }
-  const { lines, size } = wrapHeading(look.text, measure, HEADING_SIZES[look.size])
+  const { lines, size } = wrapHeading(look.text, measurer(context), HEADING_SIZES[look.size])
   const { top, height, lineHeight } = layoutHeading(
     lines.length,
     size,
     look.place,
     room.avoidBottom,
     room.videoTop,
+    look.offset ?? null,
   )
   context.font = headingFont(size)
   context.textAlign = 'center'
