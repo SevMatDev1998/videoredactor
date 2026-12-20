@@ -6,7 +6,7 @@ import uuid
 import wave
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast, get_args
 
 from app.audio import AudioExtractionError, extract_audio
 from app.cleanup import (
@@ -25,6 +25,7 @@ from app.editor import Drafts, Speech
 from app.erase import erase_video
 from app.framing import NO_FACE_MODEL_MESSAGE, FaceDetector, Shot, fit_picture, look, picture
 from app.inpaint import Inpainter, probe_video
+from app.listening import Heard, gaps, heard
 from app.reels import Music, RenderError, build_captions, cut_video, render_clip, render_reel
 from app.schemas import (
     CleanMode,
@@ -276,6 +277,9 @@ class JobRunner:
                 raise ValueError("Нет файла для обработки")
             if job.kind == "split":
                 self._split(job, media)
+                return
+            if job.kind == "speech":
+                self._listen(job, media, audio)
                 return
             if job.kind == "scan":
                 self._scan(job, media)
@@ -623,6 +627,34 @@ class JobRunner:
             return self._clean(job, piece, cleaned, *share).replace(ready)
         finally:
             cleaned.unlink(missing_ok=True)
+
+    def _listen(self, job: Job, media: Path, audio: Path) -> None:
+        ready = Drafts(self._work_dir, job).path(".json", "heard")
+        known = Heard.model_validate_json(ready.read_text("utf-8")) if ready.is_file() else Heard()
+        missing = gaps(known.spans, job.clip_start or 0.0, job.clip_end or 0.0)
+        for index, (left, right) in enumerate(missing):
+            extract_audio(media, audio, start=left, duration=right - left)
+            language = known.language if known.language in get_args(Language) else "auto"
+            transcript = self._transcriber.transcribe(
+                audio,
+                cast(Language, language),
+                self._progress(job, index / len(missing), (index + 1) / len(missing)),
+            )
+            words = [
+                word.model_copy(update={"start": word.start + left, "end": word.end + left})
+                for segment in transcript.segments
+                for word in segment.words
+            ]
+            known = heard(known, (left, right), words, transcript.detected_language)
+            ready.write_text(known.model_dump_json(), encoding="utf-8")
+        self._store.update(
+            job.id,
+            status="done",
+            progress=1.0,
+            words=known.words,
+            heard=known.spans,
+            detected_language=known.language,
+        )
 
     def _sharper_source(self, job: Job, media: Path) -> str | None:
         if job.frame == "fit" or self._downloader is None or job.source_job is None:

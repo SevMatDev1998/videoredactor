@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Speech */
+        post: operations["create_speech_api_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editor": {
         parameters: {
             query?: never;
@@ -672,6 +689,15 @@ export interface components {
              */
             video: string;
         };
+        /** Body_create_speech_api_speech_post */
+        Body_create_speech_api_speech_post: {
+            /** Source Job */
+            source_job: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
         /** Body_create_split_api_splits_post */
         Body_create_split_api_splits_post: {
             /**
@@ -861,7 +887,7 @@ export interface components {
              * @default transcript
              * @enum {string}
              */
-            kind: "transcript" | "reel" | "clip" | "voiceover" | "download" | "scan" | "cleanup" | "edit" | "publish" | "split";
+            kind: "transcript" | "reel" | "clip" | "voiceover" | "download" | "scan" | "cleanup" | "edit" | "publish" | "split" | "speech";
             /**
              * Status
              * @enum {string}
@@ -968,6 +994,19 @@ export interface components {
             crop?: components["schemas"]["Rect"] | null;
             /** Best Height */
             best_height?: number | null;
+            /**
+             * Words
+             * @default []
+             */
+            words: components["schemas"]["Span"][];
+            /**
+             * Heard
+             * @default []
+             */
+            heard: [
+                number,
+                number
+            ][];
         };
         /** Rect */
         Rect: {
@@ -1058,6 +1097,15 @@ export interface components {
             sessions: number;
             /** Views */
             views: number;
+        };
+        /** Span */
+        Span: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Text */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1446,6 +1494,39 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_create_edit_api_edits_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_speech_api_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_create_speech_api_speech_post"];
             };
         };
         responses: {

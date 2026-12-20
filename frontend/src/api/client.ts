@@ -5,6 +5,8 @@ import type { TimeRange } from '../format'
 export type Job = components['schemas']['Job']
 export type Language = Job['language']
 export type Segment = Job['segments'][number]
+export type Word = Job['words'][number]
+export type Heard = Job['heard']
 export type TargetLanguage = NonNullable<Job['translate_to']>
 export type JobOptions = Pick<Job, 'language' | 'diarize' | 'translate_to'>
 export type ExportFormat =
@@ -67,6 +69,14 @@ export function createJob(file: File, options: JobOptions): Promise<Job> {
   body.append('diarize', String(options.diarize))
   if (options.translate_to) body.append('translate_to', options.translate_to)
   return requestJob('/api/jobs', { method: 'POST', body })
+}
+
+export function createSpeech(sourceId: string, start: number, end: number): Promise<Job> {
+  const body = new FormData()
+  body.append('source_job', sourceId)
+  body.append('start', String(start))
+  body.append('end', String(end))
+  return requestJob('/api/speech', { method: 'POST', body })
 }
 
 export function getJob(id: string): Promise<Job> {

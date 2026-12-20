@@ -440,6 +440,21 @@ def build_router(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CROP_MESSAGE)
         return area
 
+    @router.post("/speech", status_code=status.HTTP_202_ACCEPTED)
+    def create_speech(
+        source_job: Annotated[str, Form()],
+        start: Annotated[float, Form()],
+        end: Annotated[float, Form()],
+    ) -> Job:
+        if problem := clip_range_error(start, end):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+        media = downloaded_video(source_job)
+        job = store.create(
+            "auto", kind="speech", source_job=source_job, clip_start=start, clip_end=end
+        )
+        worker.submit(job.id, media)
+        return job
+
     def music_path(job: Job) -> Path:
         suffix = Path(job.music_name or "").suffix.lower()
         return settings.work_dir / f"{job.id}.music{suffix}"

@@ -436,6 +436,44 @@
         }
       }
     },
+    "/api/speech": {
+      "post": {
+        "summary": "Create Speech",
+        "operationId": "create_speech_api_speech_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_speech_api_speech_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/editor": {
       "get": {
         "summary": "Current Edit",
@@ -1435,6 +1473,29 @@
         ],
         "title": "Body_create_source_api_sources_post"
       },
+      "Body_create_speech_api_speech_post": {
+        "properties": {
+          "source_job": {
+            "type": "string",
+            "title": "Source Job"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_job",
+          "start",
+          "end"
+        ],
+        "title": "Body_create_speech_api_speech_post"
+      },
       "Body_create_split_api_splits_post": {
         "properties": {
           "file": {
@@ -1859,7 +1920,8 @@
               "cleanup",
               "edit",
               "publish",
-              "split"
+              "split",
+              "speech"
             ],
             "title": "Kind",
             "default": "transcript"
@@ -2186,6 +2248,32 @@
               }
             ],
             "title": "Best Height"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/Span"
+            },
+            "type": "array",
+            "title": "Words",
+            "default": []
+          },
+          "heard": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Heard",
+            "default": []
           }
         },
         "type": "object",
@@ -2443,6 +2531,29 @@
           "views"
         ],
         "title": "SiteTotals"
+      },
+      "Span": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "Span"
       },
       "ValidationError": {
         "properties": {

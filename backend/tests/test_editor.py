@@ -305,6 +305,45 @@ def test_an_uploaded_video_is_never_downloaded_again(studio: Studio, make_media:
     assert studio.downloader.pieces == []
 
 
+def finish_speech(client: TestClient, source: str, start: float, end: float) -> dict[str, Any]:
+    response = client.post(
+        "/api/speech", data={"source_job": source, "start": str(start), "end": str(end)}
+    )
+    assert response.status_code == 202, response.text
+    job = wait_for_status(client, response.json()["id"], {"done", "failed"})
+    assert job["status"] == "done", job["error"]
+    return job
+
+
+def test_hears_the_source_piece_by_piece_and_remembers_it(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        first = finish_speech(client, source, 0, 2)
+        again = finish_speech(client, source, 0, 2)
+        wider = finish_speech(client, source, 1, 3)
+    assert first["kind"] == "speech"
+    assert first["heard"] == [[0, 2]]
+    assert [word["text"] for word in first["words"]] == ["Hello"]
+    assert again["words"] == first["words"]
+    assert wider["heard"] == [[0, 3]]
+    assert [word["start"] for word in wider["words"]] == [0.2, 2.2]
+    assert wider["detected_language"] == "en"
+    assert studio.transcriber.calls == ["auto", "en"]
+
+
+def test_speech_needs_a_downloaded_video(studio: Studio) -> None:
+    with studio.open() as client:
+        response = client.post("/api/speech", data={"source_job": "nope", "start": "0", "end": "2"})
+    assert response.status_code == 404
+
+
+def test_speech_refuses_a_wrong_range(studio: Studio) -> None:
+    with studio.open() as client:
+        source = finish_download(client)["id"]
+        response = client.post("/api/speech", data={"source_job": source, "start": "3", "end": "1"})
+    assert response.status_code == 422
+
+
 @requires_libass
 def test_another_piece_is_made_from_scratch(studio: Studio) -> None:
     with studio.open() as client:

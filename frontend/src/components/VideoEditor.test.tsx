@@ -486,3 +486,120 @@ test('stops at the start of the piece and moves the controls away for the manual
   expect(player).toHaveAttribute('controls')
   expect(document.querySelector('.editor--wide')).toBeNull()
 })
+
+const SPOKEN = [
+  { start: 10, end: 10.4, text: 'so' },
+  { start: 10.5, end: 11, text: 'yeah.' },
+  { start: 12, end: 12.4, text: 'Life' },
+  { start: 12.5, end: 12.9, text: 'is' },
+  { start: 13, end: 13.6, text: 'long.' },
+  { start: 14, end: 14.3, text: 'You' },
+  { start: 14.4, end: 15, text: 'choose!' },
+]
+
+function serveSpeech(ready: { done: boolean }) {
+  const heardJob = makeJob({
+    id: 'sp1',
+    kind: 'speech',
+    status: 'done',
+    progress: 1,
+    words: SPOKEN,
+    heard: [[0, 600]],
+  })
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    void init
+    if (url === '/api/text-readers') return jsonResponse(TEXT_READERS)
+    if (url === '/api/downloads') return jsonResponse(downloaded, 202)
+    if (url === '/api/jobs/yt1') return jsonResponse(downloaded)
+    if (url === '/api/speech') return jsonResponse({ ...heardJob, status: 'queued', words: [], heard: [] }, 202)
+    if (url === '/api/jobs/sp1') {
+      return jsonResponse(ready.done ? heardJob : { ...heardJob, status: 'processing', words: [], heard: [] })
+    }
+    if (url === '/api/edits') return jsonResponse(edit(), 202)
+    throw new Error(url)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function openLongVideo(user: ReturnType<typeof userEvent.setup>) {
+  renderPage(<VideoEditor pollIntervalMs={5} readers={TEXT_READERS} onNew={vi.fn()} />, '/editor')
+  const player = await loadVideo(user)
+  Object.defineProperty(player, 'duration', { value: 600, configurable: true })
+  showWideVideo(player)
+  return player
+}
+
+test('snaps the piece to whole sentences once their text arrives', async () => {
+  const user = userEvent.setup()
+  const ready = { done: false }
+  const fetchMock = serveSpeech(ready)
+  await openLongVideo(user)
+  await user.type(screen.getByLabelText('Начало'), '12.6')
+  await user.type(screen.getByLabelText('Конец'), '14.2')
+  expect(await screen.findByText('Текст этого места еще распознается')).toBeInTheDocument()
+  expect(screen.getByLabelText('Начало')).toHaveValue('12.6')
+
+  ready.done = true
+
+  expect(await screen.findByLabelText('Текст отрезка')).toBeInTheDocument()
+  expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8')
+  expect(screen.getByLabelText('Конец')).toHaveValue('0:13.9')
+  expect(screen.getByLabelText('По предложениям')).toBeChecked()
+  const speechBody = fetchMock.mock.calls.find(([url]) => url === '/api/speech')?.[1]
+    ?.body as FormData
+  expect(speechBody.get('source_job')).toBe('yt1')
+  expect([speechBody.get('start'), speechBody.get('end')]).toEqual(['0', '300'])
+  expect(screen.getByRole('button', { name: 'Life' })).toHaveClass('clip-text__word--inside')
+  expect(screen.getByRole('button', { name: 'You' })).not.toHaveClass('clip-text__word--inside')
+})
+
+test('sets the end on a clicked word and keeps typed times without snapping', async () => {
+  const user = userEvent.setup()
+  serveSpeech({ done: true })
+  await openLongVideo(user)
+  await screen.findByText(/Распознаю речь|По предложениям/)
+  await user.type(screen.getByLabelText('Начало'), '12.6')
+  await user.tab()
+  expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8')
+  await user.type(screen.getByLabelText('Конец'), '13')
+  await user.tab()
+  expect(screen.getByLabelText('Конец')).toHaveValue('0:13.9')
+
+  await user.click(screen.getByRole('button', { name: 'You' }))
+  await user.click(screen.getByRole('button', { name: 'Закончить здесь' }))
+  expect(screen.getByLabelText('Конец')).toHaveValue('0:14.4')
+
+  await user.click(screen.getByLabelText('По предложениям'))
+  await user.clear(screen.getByLabelText('Начало'))
+  await user.type(screen.getByLabelText('Начало'), '12.6')
+  await user.tab()
+  expect(screen.getByLabelText('Начало')).toHaveValue('12.6')
+})
+
+test('a clicked word moves the player there and its menu closes like a popover', async () => {
+  const user = userEvent.setup()
+  serveSpeech({ done: true })
+  const player = (await openLongVideo(user)) as HTMLVideoElement
+  vi.spyOn(player, 'pause').mockImplementation(() => undefined)
+  await user.type(screen.getByLabelText('Начало'), '12.6')
+  await user.type(screen.getByLabelText('Конец'), '14.2')
+  await user.tab()
+  expect(player.currentTime).toBeCloseTo(11.8)
+
+  await user.click(await screen.findByRole('button', { name: 'long.' }))
+  expect(player.currentTime).toBe(13)
+  expect(screen.getByRole('dialog', { name: 'long.' })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Life' }))
+  expect(screen.getByRole('dialog', { name: 'Life' })).toBeInTheDocument()
+  await user.click(screen.getByLabelText('Текст отрезка').parentElement as HTMLElement)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Life' }))
+  await user.click(screen.getByRole('button', { name: 'Начать здесь' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Начало')).toHaveValue('0:11.8')
+})

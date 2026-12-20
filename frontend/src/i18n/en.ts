@@ -301,6 +301,14 @@ export const en: Messages = {
     englishOnly:
       'Voices are English only for now: to replace the voice, choose English subtitles or "Same as video" for an English video.',
   },
+  speech: {
+    snap: 'Snap to sentences',
+    hearing: 'Recognizing the speech: {{percent}}%',
+    waiting: 'The text of this part is still being recognized',
+    label: 'Text of the piece',
+    from: 'Start here',
+    to: 'End here',
+  },
   player: {
     play: 'Play',
     pause: 'Pause',
@@ -465,6 +473,7 @@ export const en: Messages = {
       steps: [
         'Paste a YouTube or Instagram link and click "Load video". Or click "Choose file" to take a video from your computer or phone.',
         'Choose the start and end in the player or click "Whole video".',
+        'The text of the speech appears under the player: first around your selection, then for the whole video, with the progress shown there. With "Snap to sentences" the start and end move to sentence boundaries, so the reel does not begin with the end of another phrase. Click a word in the text and choose "Start here" or "End here" to put the boundary exactly on that word.',
         'In "Frame" choose how to put the video on screen. "Fit with blurred background" shows the whole frame. "Fill screen" crops the middle to full screen, and if the video sits inside a frame with blurred sides, it takes the video itself. "Follow face" smoothly moves the camera with the biggest face. "Select area manually" shows a box over the player: drag it and pull its corner to resize, this way you can pick the right person. Zoom makes the picture bigger. For these three modes the piece is downloaded again in the best quality the site has, up to 2160p. If a warning says the width is below 1080 px, the reel will be less sharp.',
         'If needed, tick "Remove text and logos": all found text is erased automatically. The higher the cleaning quality, the cleaner the result and the longer the wait. "Low quality" takes seconds but may leave a smudge.',
         'In "Text source" choose "Speech from the video" or "My own text". The voice reads your English text instead of the original sound, and it also appears as subtitles.',

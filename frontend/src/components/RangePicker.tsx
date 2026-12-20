@@ -10,6 +10,7 @@ interface Props {
   audio?: boolean
   children?: ReactNode
   framing?: boolean
+  adjust?: (value: RangeText, key: keyof RangeText) => RangeText
   onChange: (value: RangeText) => void
   onVideo?: (video: HTMLVideoElement) => void
 }
@@ -21,6 +22,7 @@ export function RangePicker({
   audio = false,
   children,
   framing = false,
+  adjust = (value) => value,
   onChange,
   onVideo,
 }: Props) {
@@ -41,7 +43,9 @@ export function RangePicker({
   }
 
   const take = (key: keyof RangeText) => {
-    if (player.current) onChange({ ...value, [key]: formatClock(player.current.currentTime) })
+    if (player.current) {
+      onChange(adjust({ ...value, [key]: formatClock(player.current.currentTime) }, key))
+    }
   }
 
   return (
@@ -81,6 +85,7 @@ export function RangePicker({
             inputMode="decimal"
             disabled={disabled}
             onChange={(event) => onChange({ ...value, start: event.target.value })}
+            onBlur={() => onChange(adjust(value, 'start'))}
           />
         </label>
         <button
@@ -99,6 +104,7 @@ export function RangePicker({
             inputMode="decimal"
             disabled={disabled}
             onChange={(event) => onChange({ ...value, end: event.target.value })}
+            onBlur={() => onChange(adjust(value, 'end'))}
           />
         </label>
         <button

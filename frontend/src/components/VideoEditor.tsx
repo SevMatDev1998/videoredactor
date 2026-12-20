@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   createDownload,
@@ -13,7 +13,15 @@ import {
   type TextReader,
   type Voice,
 } from '../api/client'
-import { EMPTY_RANGE, exactClock, readRange, toRangeText, type RangeText } from '../format'
+import {
+  EMPTY_RANGE,
+  exactClock,
+  formatClock,
+  parseTime,
+  readRange,
+  toRangeText,
+  type RangeText,
+} from '../format'
 import { startBox, type Size } from '../framing'
 import { holdAt } from '../player'
 import { useBrand, type BrandEditor } from '../hooks/useBrand'
@@ -21,10 +29,13 @@ import { useDraft, type Draft } from '../hooks/useDraft'
 import { useLaunch } from '../hooks/useLaunch'
 import { useMusic } from '../hooks/useMusic'
 import { useRenderJob } from '../hooks/useRenderJob'
+import { useSpeech, type Speech } from '../hooks/useSpeech'
+import { isHeard, snapEnd, snapStart } from '../sentences'
 import { EDITOR } from '../pages'
 import { VOICES } from '../voices'
 import { BrandPicker } from './BrandPicker'
 import { CleanModeSelect } from './CleanModeSelect'
+import { ClipTranscript } from './ClipTranscript'
 import { CropBox } from './CropBox'
 import { FramePicker } from './FramePicker'
 import { TextReaderSelect } from './TextReaderSelect'
@@ -52,6 +63,24 @@ interface FormProps extends Props {
 type TextSource = 'video' | 'own'
 
 const speaksEnglish = (language: TargetLanguage | null) => language === null || language === 'en'
+const SEEK_TOLERANCE = 0.3
+const clockDown = (seconds: number) => formatClock(Math.floor(seconds * 10) / 10)
+const clockUp = (seconds: number) => formatClock(Math.ceil(seconds * 10) / 10)
+
+function snapRange(speech: Speech, value: RangeText, key: keyof RangeText): RangeText {
+  const start = parseTime(value.start)
+  const end = parseTime(value.end)
+  if (key === 'start' && start !== null && isHeard(speech.heard, start, start)) {
+    return { ...value, start: clockDown(snapStart(speech.words, start)) }
+  }
+  if (key === 'end' && end !== null && isHeard(speech.heard, end, end)) {
+    return { ...value, end: clockUp(snapEnd(speech.words, end, start ?? 0)) }
+  }
+  return value
+}
+
+const snapBoth = (speech: Speech, value: RangeText) =>
+  snapRange(speech, snapRange(speech, value, 'start'), 'end')
 
 export function VideoEditor(props: Props) {
   const { draft, error } = useDraft()
@@ -98,6 +127,8 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const [crop, setCrop] = useState<Rect | null>(saved?.crop ?? null)
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null)
   const [size, setSize] = useState<Size | null>(null)
+  const [duration, setDuration] = useState<number | null>(null)
+  const [snap, setSnap] = useState(true)
   const music = useMusic(draft?.music)
   const download = useRenderJob(pollIntervalMs)
   const launch = useLaunch()
@@ -113,14 +144,47 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
   const start = range?.start
   const end = range?.end
   const manual = frame === 'manual'
+  const speech = useSpeech(source?.id ?? null, duration, range, pollIntervalMs)
+  const lastHeard = useRef(speech.heard)
+
+  useEffect(() => {
+    const before = lastHeard.current
+    lastHeard.current = speech.heard
+    if (!snap || before === speech.heard) return
+    setRangeText((current) => {
+      const { range: chosen } = readRange(current)
+      if (chosen?.start === undefined || chosen.end === undefined) return current
+      const arrived =
+        isHeard(speech.heard, chosen.start, chosen.end) &&
+        !isHeard(before, chosen.start, chosen.end)
+      return arrived ? snapBoth(speech, current) : current
+    })
+  }, [speech, snap])
+
+  const adjustRange = (value: RangeText, key: keyof RangeText) =>
+    snap ? snapRange(speech, value, key) : value
+
+  const changeSnap = (next: boolean) => {
+    setSnap(next)
+    if (next) setRangeText((current) => snapBoth(speech, current))
+  }
+
+  const pickWord = (key: keyof RangeText, seconds: number) =>
+    setRangeText((current) => ({
+      ...current,
+      [key]: key === 'start' ? clockDown(seconds) : clockUp(seconds),
+    }))
   const box = manual ? (crop ?? (size ? startBox(size) : null)) : null
 
   useEffect(() => {
-    if (manual && player) holdAt(player, start ?? 0)
+    if (!player) return
+    const at = start ?? (manual ? 0 : undefined)
+    if (at !== undefined && Math.abs(player.currentTime - at) > SEEK_TOLERANCE) holdAt(player, at)
   }, [manual, player, start])
 
   const watchVideo = (video: HTMLVideoElement) => {
     setPlayer(video)
+    if (Number.isFinite(video.duration)) setDuration(video.duration)
     if (video.videoWidth && video.videoHeight) {
       setSize({ width: video.videoWidth, height: video.videoHeight })
     }
@@ -257,11 +321,23 @@ function EditorForm({ draft, brand, pollIntervalMs = 2000, readers = [], onNew }
           onChange={setRangeText}
           onVideo={watchVideo}
           framing={manual}
+          adjust={adjustRange}
         >
           {box && player && size && (
             <CropBox video={player} size={size} box={box} disabled={busy} onChange={setCrop} />
           )}
         </RangePicker>
+        <ClipTranscript
+          speech={speech}
+          duration={duration}
+          start={start}
+          end={end}
+          snap={snap}
+          disabled={busy}
+          onSnapChange={changeSnap}
+          onPick={pickWord}
+          onSeek={(seconds) => player && holdAt(player, seconds)}
+        />
       </div>
 
       <div className="editor__settings">

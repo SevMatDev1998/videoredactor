@@ -16,6 +16,7 @@ JobKind = Literal[
     "edit",
     "publish",
     "split",
+    "speech",
 ]
 PublishTarget = Literal["reels", "stories"]
 DownloadMode = Literal["video", "audio"]
@@ -101,6 +102,8 @@ class Job(BaseModel):
     zoom: float = 1.0
     crop: Rect | None = None
     best_height: int | None = None
+    words: list[Span] = []
+    heard: list[tuple[float, float]] = []
 
 
 class Brand(BaseModel):
